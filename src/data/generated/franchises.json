@@ -1,0 +1,239 @@
+{
+ "meta": {
+  "source": "Cricsheet (cricsheet.org), ODC-BY 1.0",
+  "generatedAt": "2026-11-28T19:13:54.397Z",
+  "seasons": [
+   2008,
+   2026
+  ],
+  "activeFrom": 2024,
+  "matches": 1243
+ },
+ "franchises": {
+  "srh": {
+   "matches": 211,
+   "wins": 103,
+   "losses": 107,
+   "noResult": 1,
+   "winPct": 49,
+   "titles": [
+    2016
+   ],
+   "playoffSeasons": 8,
+   "seasonsPlayed": 14,
+   "recentWinPct": 54.5,
+   "lastSeason": {
+    "year": 2026,
+    "m": 15,
+    "w": 9,
+    "l": 6,
+    "nr": 0,
+    "playoffs": true,
+    "champion": false
+   }
+  },
+  "rcb": {
+   "matches": 286,
+   "wins": 145,
+   "losses": 138,
+   "noResult": 3,
+   "winPct": 51.2,
+   "titles": [
+    2025,
+    2026
+   ],
+   "playoffSeasons": 11,
+   "seasonsPlayed": 19,
+   "recentWinPct": 63,
+   "lastSeason": {
+    "year": 2026,
+    "m": 16,
+    "w": 11,
+    "l": 5,
+    "nr": 0,
+    "playoffs": true,
+    "champion": true
+   }
+  },
+  "mi": {
+   "matches": 291,
+   "wins": 157,
+   "losses": 134,
+   "noResult": 0,
+   "winPct": 54,
+   "titles": [
+    2013,
+    2015,
+    2017,
+    2019,
+    2020
+   ],
+   "playoffSeasons": 11,
+   "seasonsPlayed": 19,
+   "recentWinPct": 38.6,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 4,
+    "l": 10,
+    "nr": 0,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "kkr": {
+   "matches": 278,
+   "wins": 142,
+   "losses": 134,
+   "noResult": 2,
+   "winPct": 51.4,
+   "titles": [
+    2012,
+    2014,
+    2024
+   ],
+   "playoffSeasons": 8,
+   "seasonsPlayed": 19,
+   "recentWinPct": 56.4,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 6,
+    "l": 7,
+    "nr": 1,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "pbks": {
+   "matches": 278,
+   "wins": 129,
+   "losses": 146,
+   "noResult": 3,
+   "winPct": 46.9,
+   "titles": [],
+   "playoffSeasons": 3,
+   "seasonsPlayed": 19,
+   "recentWinPct": 51.2,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 7,
+    "l": 6,
+    "nr": 1,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "dc": {
+   "matches": 281,
+   "wins": 129,
+   "losses": 148,
+   "noResult": 4,
+   "winPct": 46.6,
+   "titles": [],
+   "playoffSeasons": 6,
+   "seasonsPlayed": 19,
+   "recentWinPct": 51.2,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 7,
+    "l": 7,
+    "nr": 0,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "csk": {
+   "matches": 266,
+   "wins": 148,
+   "losses": 117,
+   "noResult": 1,
+   "winPct": 55.8,
+   "titles": [
+    2010,
+    2011,
+    2018,
+    2021,
+    2023
+   ],
+   "playoffSeasons": 12,
+   "seasonsPlayed": 17,
+   "recentWinPct": 40.5,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 6,
+    "l": 8,
+    "nr": 0,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "rr": {
+   "matches": 251,
+   "wins": 125,
+   "losses": 124,
+   "noResult": 2,
+   "winPct": 50.2,
+   "titles": [
+    2008
+   ],
+   "playoffSeasons": 7,
+   "seasonsPlayed": 17,
+   "recentWinPct": 48.9,
+   "lastSeason": {
+    "year": 2026,
+    "m": 16,
+    "w": 9,
+    "l": 7,
+    "nr": 0,
+    "playoffs": true,
+    "champion": false
+   }
+  },
+  "lsg": {
+   "matches": 72,
+   "wins": 34,
+   "losses": 37,
+   "noResult": 1,
+   "winPct": 47.9,
+   "titles": [],
+   "playoffSeasons": 2,
+   "seasonsPlayed": 5,
+   "recentWinPct": 40.5,
+   "lastSeason": {
+    "year": 2026,
+    "m": 14,
+    "w": 4,
+    "l": 10,
+    "nr": 0,
+    "playoffs": false,
+    "champion": false
+   }
+  },
+  "gt": {
+   "matches": 77,
+   "wins": 47,
+   "losses": 30,
+   "noResult": 0,
+   "winPct": 61,
+   "titles": [
+    2022
+   ],
+   "playoffSeasons": 4,
+   "seasonsPlayed": 5,
+   "recentWinPct": 54.5,
+   "lastSeason": {
+    "year": 2026,
+    "m": 17,
+    "w": 10,
+    "l": 7,
+    "nr": 0,
+    "playoffs": true,
+    "champion": false
+   }
+  }
+ }
+}

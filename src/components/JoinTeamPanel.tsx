@@ -1,0 +1,125 @@
+import { Eye, Loader2, LogIn } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { getTeam } from '../data/teams';
+import { lastUsedName, setIdentity, type RoomIdentity } from '../lib/identity';
+import { isClaimable } from '../server/roomOps';
+import { joinRoom } from '../services/auctionService';
+import type { AuctionRoom } from '../types/auction';
+import type { TeamId } from '../types/team';
+import { TeamLogo } from './TeamLogo';
+
+interface JoinTeamPanelProps {
+  room: AuctionRoom;
+  onJoined: (room: AuctionRoom, me: RoomIdentity) => void;
+  onWatch: () => void;
+}
+
+/** Shown to someone who opens a room they haven't joined: name + pick a franchise. */
+export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
+  const [name, setName] = useState(lastUsedName);
+  const [teamId, setTeamId] = useState<TeamId | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const open = room.participants.filter((p) => isClaimable(p.ownerName));
+  const canJoin = name.trim().length > 0 && teamId !== null && !busy;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!canJoin || !teamId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await joinRoom(room.code, teamId, name.trim());
+      const me = { teamId, name: name.trim() };
+      setIdentity(room.code, me);
+      onJoined(updated, me);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not join. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel border-accent-yellow/40 p-4 sm:p-6" aria-labelledby="join-title">
+      <h2 id="join-title" className="text-xl font-extrabold tracking-tight sm:text-2xl">
+        Join {room.name}
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {open.length
+          ? `Enter your name and pick one of the ${open.length} open franchise${open.length === 1 ? '' : 's'}.`
+          : 'Every franchise is taken. Watch the room, or ask the host to start a new one.'}
+      </p>
+
+      <form onSubmit={submit} className="mt-5 flex flex-col gap-5">
+        <div>
+          <label htmlFor="join-name" className="label-caps">
+            Your name
+          </label>
+          <input
+            id="join-name"
+            className="input mt-2"
+            placeholder="Enter your name"
+            maxLength={24}
+            autoComplete="nickname"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+          />
+        </div>
+
+        <fieldset>
+          <legend className="label-caps">Pick your franchise</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {room.participants.map((p) => {
+              const team = getTeam(p.teamId);
+              const free = isClaimable(p.ownerName);
+              const selected = teamId === p.teamId;
+              return (
+                <button
+                  key={p.teamId}
+                  type="button"
+                  disabled={!free}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setTeamId(p.teamId);
+                    setError(null);
+                  }}
+                  className={`flex min-h-[56px] items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                    selected
+                      ? 'border-accent-yellow bg-card ring-1 ring-accent-yellow'
+                      : free
+                        ? 'border-line hover:bg-card'
+                        : 'cursor-not-allowed border-line/60 opacity-50'
+                  }`}
+                >
+                  <TeamLogo team={team} size="sm" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold">{team.shortName}</span>
+                    <span className={`block truncate text-[11px] ${free ? 'text-accent-green' : 'text-muted'}`}>
+                      {!p.ownerName ? 'Open' : free ? `Open · ${p.ownerName}` : p.ownerName}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {error && <p className="text-sm text-red-400">{error}</p>}
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="submit" className="btn-primary h-12 text-base" disabled={!canJoin}>
+            {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
+            {teamId ? `Join as ${getTeam(teamId).shortName}` : 'Join auction'}
+          </button>
+          <button type="button" className="btn-ghost h-12" onClick={onWatch}>
+            <Eye size={16} /> Just watch
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

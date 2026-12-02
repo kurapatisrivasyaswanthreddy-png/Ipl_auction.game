@@ -1,0 +1,14 @@
+node_modules
+data-raw
+dist
+dist-artifact
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Local Netlify folder
+.netlify

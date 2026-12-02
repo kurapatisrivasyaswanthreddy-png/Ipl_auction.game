@@ -1,0 +1,92 @@
+# Auction Arena: IPL Auction Game
+
+An interactive IPL mega-auction web application featuring a 500-player pool built from real Cricsheet ball-by-ball data, live multiplayer rooms, AI-simulated mock auctions, player trading, Best-XI builders, and franchise squad rankings.
+
+## Features
+
+- **Live & AI Mock Auctions**: Create or join 6-letter auction rooms, bid in real time against friends or AI franchises, and replay completed auctions.
+- **500-Player Cricsheet Pool**: Recency-weighted batting and bowling percentile ratings derived from IPL (2008–2026) and T20I match data.
+- **Squad Management & Rules**: Automatic purse tracking, overseas player limits, role balance, and Best-XI selection validation.
+- **Post-Auction Trade Window**: Propose, accept, reject, or withdraw player trades with automatic validation and conflict cancellation.
+- **Franchise Rankings**: Compare built squads and Best-XI lineups on the leaderboard.
+- **Demo Room**: Explore `/room/DMJDLB` with all 10 franchises pre-populated with mock squads.
+
+## Technology Stack
+
+- **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
+- **Testing**: Vitest (10 test suites, 144 unit tests)
+- **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
+- **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
+
+## Installation
+
+```bash
+npm install
+```
+
+## Execution
+
+```bash
+# Local development (rooms stored in browser localStorage)
+npm run dev          # http://localhost:5173
+
+# TypeScript typecheck
+npm run typecheck
+
+# Run unit tests (144 tests across 10 files)
+npm test
+
+# Production build
+npm run build
+```
+
+## Multiplayer (Netlify)
+
+Live site: https://auction-arena-ipl.netlify.app
+
+On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serves `/api/rooms` and stores each room in Netlify Blobs (`src/server/roomsApi.ts`, domain rules in `src/server/roomOps.ts`). Conditional writes (`onlyIfMatch` / `onlyIfNew`) prevent concurrent players from overwriting each other, and open rooms poll every 4 seconds.
+
+```bash
+npm run dev:netlify   # App + rooms API locally at http://localhost:8888
+npm run build:netlify && netlify deploy --prod --dir dist --functions netlify/functions --no-build --site auction-arena-ipl
+```
+
+## Player Data
+
+The 500-player pool and franchise records come from [Cricsheet](https://cricsheet.org) ball-by-ball data (IPL 2008–2026, ODC-BY 1.0). To refresh after a new season:
+
+1. Download `ipl_json.zip` and `t20s_male_json.zip` from `cricsheet.org/downloads` and `people.csv` and `names.csv` from `cricsheet.org/register` into `data-raw/cricsheet/`. Unzip them into `ipl/` and `t20i/`.
+2. Run `npm run data:build` to regenerate `src/data/generated/players.json` and `src/data/generated/franchises.json`.
+
+Ratings are recency-weighted percentiles. Batting blends strike rate, average, and runs per innings; bowling blends economy, balls per wicket, and wickets per match. Hand-tagged roles, countries, and names live in `scripts/curated-players.json`.
+
+## Project Structure
+
+```text
+├── netlify/
+│   └── functions/       rooms.mts (Netlify Blobs API handler)
+├── public/              favicon.svg, manifest.webmanifest
+├── scripts/             build-ipl-data.mjs, curated-players.json, write-redirects.mjs
+├── server/              Express + Prisma skeleton (routes return 501 until migrated)
+└── src/
+    ├── components/      UI components (LiveAuctionPanel, PlayingXIBuilder, TradeWindow, RankingsBoard, etc.)
+    ├── data/            Franchise/player datasets, generated JSON, mock auction seed
+    ├── hooks/           useAuctionRoom.ts
+    ├── layouts/         MainLayout.tsx
+    ├── lib/             Pure game logic (auctionSim, ranking, squad, trade, xi, format, sound)
+    ├── pages/           HomePage, JoinRoomPage, AuctionRoomPage, NotFoundPage
+    ├── server/          Shared room API & live auction state machine (roomOps, roomsApi, liveAuction)
+    ├── services/        auctionService.ts (frontend data-access boundary)
+    ├── styles/          globals.css
+    └── types/           auction.ts, player.ts, team.ts
+```
+
+## Moving to a Dedicated Backend
+
+1. `cd server && npm install`, copy `.env.example` to `.env`, and run `npm run prisma:migrate`.
+2. Seed from `src/data/*` and implement `server/src/routes/rooms.ts`.
+3. Point `src/services/auctionService.ts` at `/api/...` (Vite already proxies `/api` to `http://localhost:4000`).
+
+## Contributors
+
+- **kurapatisrivasyaswanthreddy-png**

@@ -1,0 +1,10 @@
+{
+  "name": "Auction Arena",
+  "short_name": "Auction Arena",
+  "description": "IPL auction game: run auctions, trade players, pick your best XI and rank squads.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101019",
+  "theme_color": "#101019",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

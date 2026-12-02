@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html {
+    color-scheme: dark;
+    background: #101019;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ink font-sans text-white antialiased;
+    min-height: 100dvh;
+  }
+  /* Paint the phone status-bar strip above the sticky navbar. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 40;
+    background: #101019;
+  }
+  ::selection {
+    @apply bg-accent-yellow/30;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold
+      transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2
+      focus-visible:ring-accent-yellow/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent-yellow text-ink hover:bg-[#ffcd52];
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-surface text-white hover:border-muted/50 hover:bg-card;
+  }
+  .btn-ghost {
+    @apply btn px-3 text-muted hover:text-white;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+
+  .label-caps {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
+  }
+
+  .input {
+    @apply min-h-[48px] w-full rounded-xl border border-line bg-ink px-4 text-white placeholder:text-muted/60
+      transition-colors focus:border-accent-yellow/70 focus:outline-none;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import type { AuctionRoom } from '../types/auction';
+import { applyCommand, createEmptyRoom, isClaimable, RoomError } from './roomOps';
+import { handleRoomsRequest, type RoomStore, type StoredRoom } from './roomsApi';
+
+/** In-memory stand-in for Netlify Blobs with the same conditional-write rules. */
+function memoryStore() {
+  const data = new Map<string, StoredRoom>();
+  let n = 0;
+  let failNextPuts = 0;
+  const store: RoomStore = {
+    async get(code) {
+      const s = data.get(code);
+      return s ? { room: structuredClone(s.room), etag: s.etag } : null;
+    },
+    async put(code, room, etag) {
+      if (failNextPuts > 0) {
+        failNextPuts--;
+        return false;
+      }
+      const cur = data.get(code);
+      if (etag === null ? cur : cur?.etag !== etag) return false;
+      data.set(code, { room: structuredClone(room), etag: `e${++n}` });
+      return true;
+    },
+  };
+  return { store, data, failPuts: (k: number) => (failNextPuts = k) };
+}
+
+const req = (method: string, path: string, body?: unknown) =>
+  new Request(`https://auction-arena-ipl.netlify.app${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+async function call(store: RoomStore, method: string, path: string, body?: unknown) {
+  const res = await handleRoomsRequest(req(method, path, body), store);
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+describe('two players, two phones (the reported bug)', () => {
+  it('a room created on one phone can be found and joined from another', async () => {
+    const { store } = memoryStore();
+    // Phone 1: host creates the room.
+    const created = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'Srivas', teamId: 'rr' });
+    expect(created.status).toBe(201);
+    const code = created.body.code as string;
+    expect(code).toMatch(/^[A-Z]{6}$/);
+
+    // Phone 2: friend types the code (any case) and loads the room.
+    const found = await call(store, 'GET', `/api/rooms/${code.toLowerCase()}`);
+    expect(found.status).toBe(200);
+    expect(found.body.participants.find((p: { teamId: string }) => p.teamId === 'rr').ownerName).toBe('Srivas');
+
+    // Phone 2 claims an open franchise.
+    const joined = await call(store, 'POST', `/api/rooms/${code}/commands`, { type: 'join', teamId: 'csk', name: 'Yuva' });
+    expect(joined.status).toBe(200);
+
+    // Phone 1 sees the friend on its next refresh.
+    const again = await call(store, 'GET', `/api/rooms/${code}?since=${created.body.version}`);
+    expect(again.status).toBe(200);
+    expect(again.body.participants.find((p: { teamId: string }) => p.teamId === 'csk').ownerName).toBe('Yuva');
+  });
+
+  it("can't take a franchise someone else owns, but can re-join your own", async () => {
+    const { store } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: 'x', hostName: 'Srivas', teamId: 'rr' });
+    const taken = await call(store, 'POST', `/api/rooms/${room.code}/commands`, { type: 'join', teamId: 'rr', name: 'Yuva' });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toBe('RR is already taken by Srivas. Pick another franchise.');
+    const rejoin = await call(store, 'POST', `/api/rooms/${room.code}/commands`, { type: 'join', teamId: 'rr', name: '  srivas ' });
+    expect(rejoin.status).toBe(200);
+  });
+});
+
+describe('GET /api/rooms/:code', () => {
+  it('returns 204 when nothing changed since the given version', async () => {
+    const { store } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: 'x', hostName: 'A', teamId: 'mi' });
+    const res = await handleRoomsRequest(req('GET', `/api/rooms/${room.code}?since=${room.version}`), store);
+    expect(res.status).toBe(204);
+  });
+
+  it('404s unknown rooms and rejects bad codes', async () => {
+    const { store } = memoryStore();
+    expect((await call(store, 'GET', '/api/rooms/ZZZZZZ')).status).toBe(404);
+    expect((await call(store, 'GET', '/api/rooms/abc')).status).toBe(400);
+  });
+
+  it('serves the demo room before anyone has stored it', async () => {
+    const { store, data } = memoryStore();
+    const res = await call(store, 'GET', '/api/rooms/DMJDLB');
+    expect(res.status).toBe(200);
+    expect(res.body.participants).toHaveLength(10);
+    expect(data.size).toBe(0);
+  });
+});
+
+describe('POST /api/rooms', () => {
+  it('validates the create form', async () => {
+    const { store } = memoryStore();
+    expect((await call(store, 'POST', '/api/rooms', { kind: 'create', hostName: ' ', teamId: 'mi' })).body.error).toBe('Enter your name');
+    expect((await call(store, 'POST', '/api/rooms', { kind: 'create', hostName: 'A', teamId: 'xyz' })).body.error).toBe('Pick a franchise');
+    expect((await call(store, 'POST', '/api/rooms', { kind: 'nope' })).status).toBe(400);
+    const notJson = await handleRoomsRequest(new Request('https://x/api/rooms', { method: 'POST', body: '{bad' }), store);
+    expect(notJson.status).toBe(400);
+  });
+
+  it('creates a simulated AI auction room whose AI teams can be taken over', async () => {
+    const { store } = memoryStore();
+    const { status, body } = await call(store, 'POST', '/api/rooms', { kind: 'simulate' });
+    expect(status).toBe(201);
+    expect(body.auctionLog.length).toBeGreaterThan(300);
+    const join = await call(store, 'POST', `/api/rooms/${body.code}/commands`, { type: 'join', teamId: 'gt', name: 'Dev' });
+    expect(join.body.participants.find((p: { teamId: string }) => p.teamId === 'gt').ownerName).toBe('Dev');
+  });
+
+  it('never reuses an existing code', async () => {
+    const { store } = memoryStore();
+    const codes = new Set<string>();
+    for (let i = 0; i < 25; i++) codes.add((await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'A', teamId: 'mi' })).body.code);
+    expect(codes.size).toBe(25);
+  });
+});
+
+describe('POST /api/rooms/:code/commands', () => {
+  it('runs a full trade between two players', async () => {
+    const { store } = memoryStore();
+    const offer = await call(store, 'POST', '/api/rooms/DMJDLB/commands', {
+      type: 'proposeTrade',
+      draft: { fromTeamId: 'csk', toTeamId: 'mi', offeredPlayerIds: ['shivam-dube'], requestedPlayerIds: ['tilak-varma'], cashCr: 2 },
+    });
+    expect(offer.status).toBe(200);
+    const id = offer.body.trades[0].id;
+    const accepted = await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'respondTrade', tradeId: id, action: 'accept' });
+    expect(accepted.body.trades[0].status).toBe('accepted');
+    const twice = await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'respondTrade', tradeId: id, action: 'reject' });
+    expect(twice.status).toBe(409);
+  });
+
+  it('returns rule errors as readable messages', async () => {
+    const { store } = memoryStore();
+    const bad = await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'saveXI', teamId: 'csk', playerIds: ['ms-dhoni'] });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toMatch(/Pick 10 more players/);
+    expect((await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'teleport' })).body.error).toBe('Unknown command');
+    expect((await call(store, 'POST', '/api/rooms/QQQQQQ/commands', { type: 'reset' })).status).toBe(404);
+  });
+
+  it('retries when another player wrote at the same moment', async () => {
+    const { store, failPuts } = memoryStore();
+    failPuts(2); // two conflicting writes, then success
+    const res = await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'join', teamId: 'csk', name: 'Yuva' });
+    expect(res.status).toBe(200);
+  });
+
+  it('gives up politely if the room stays busy', async () => {
+    const { store, failPuts } = memoryStore();
+    failPuts(10);
+    const res = await call(store, 'POST', '/api/rooms/DMJDLB/commands', { type: 'join', teamId: 'csk', name: 'Yuva' });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe('The room is busy. Try again.');
+  });
+
+  it('keeps two simultaneous joins from overwriting each other', async () => {
+    const { store } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'Host', teamId: 'mi' });
+    await Promise.all([
+      call(store, 'POST', `/api/rooms/${room.code}/commands`, { type: 'join', teamId: 'csk', name: 'A' }),
+      call(store, 'POST', `/api/rooms/${room.code}/commands`, { type: 'join', teamId: 'rcb', name: 'B' }),
+      call(store, 'POST', `/api/rooms/${room.code}/commands`, { type: 'join', teamId: 'kkr', name: 'C' }),
+    ]);
+    const final = (await call(store, 'GET', `/api/rooms/${room.code}`)).body as AuctionRoom;
+    const owners = Object.fromEntries(final.participants.map((p) => [p.teamId, p.ownerName]));
+    expect(owners).toMatchObject({ mi: 'Host', csk: 'A', rcb: 'B', kkr: 'C' });
+    expect(final.version).toBe(4);
+  });
+});
+
+describe('roomOps', () => {
+  it('bumps the version on every change and never mutates the input', () => {
+    const room = createEmptyRoom({ roomName: '', hostName: 'A', teamId: 'mi' }, 'ABCDEF');
+    const next = applyCommand(room, { type: 'join', teamId: 'csk', name: 'B' });
+    expect(next.version).toBe(room.version! + 1);
+    expect(room.participants.find((p) => p.teamId === 'csk')!.ownerName).toBe('');
+  });
+
+  it('cleans and limits names', () => {
+    const room = createEmptyRoom({ roomName: '', hostName: '  Sri   Vas ', teamId: 'mi' }, 'ABCDEF');
+    expect(room.participants.find((p) => p.teamId === 'mi')!.ownerName).toBe('Sri Vas');
+    expect(() => applyCommand(room, { type: 'join', teamId: 'csk', name: 'x'.repeat(25) })).toThrow(RoomError);
+  });
+
+  it('treats open and AI-run teams as claimable', () => {
+    expect(isClaimable('')).toBe(true);
+    expect(isClaimable('Zara (AI)')).toBe(true);
+    expect(isClaimable('Srivas')).toBe(false);
+  });
+});

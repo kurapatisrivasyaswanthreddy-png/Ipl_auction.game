@@ -1,0 +1,1082 @@
+[
+ {
+  "id": "ms-dhoni",
+  "name": "MS Dhoni",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "ryan-rickelton",
+  "name": "Ryan Rickelton",
+  "role": "WK",
+  "country": "South Africa"
+ },
+ {
+  "id": "robin-minz",
+  "name": "Robin Minz",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "phil-salt",
+  "name": "Phil Salt",
+  "role": "WK",
+  "country": "England"
+ },
+ {
+  "id": "jitesh-sharma",
+  "name": "Jitesh Sharma",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "quinton-de-kock",
+  "name": "Quinton de Kock",
+  "role": "WK",
+  "country": "South Africa"
+ },
+ {
+  "id": "rahmanullah-gurbaz",
+  "name": "Rahmanullah Gurbaz",
+  "role": "WK",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "heinrich-klaasen",
+  "name": "Heinrich Klaasen",
+  "role": "WK",
+  "country": "South Africa"
+ },
+ {
+  "id": "ishan-kishan",
+  "name": "Ishan Kishan",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "sanju-samson",
+  "name": "Sanju Samson",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "dhruv-jurel",
+  "name": "Dhruv Jurel",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "jos-buttler",
+  "name": "Jos Buttler",
+  "role": "WK",
+  "country": "England"
+ },
+ {
+  "id": "anuj-rawat",
+  "name": "Anuj Rawat",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "kl-rahul",
+  "name": "KL Rahul",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "tristan-stubbs",
+  "name": "Tristan Stubbs",
+  "role": "WK",
+  "country": "South Africa"
+ },
+ {
+  "id": "abishek-porel",
+  "name": "Abishek Porel",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "prabhsimran-singh",
+  "name": "Prabhsimran Singh",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "josh-inglis",
+  "name": "Josh Inglis",
+  "role": "WK",
+  "country": "Australia"
+ },
+ {
+  "id": "vishnu-vinod",
+  "name": "Vishnu Vinod",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "rishabh-pant",
+  "name": "Rishabh Pant",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "nicholas-pooran",
+  "name": "Nicholas Pooran",
+  "role": "WK",
+  "country": "West Indies"
+ },
+ {
+  "id": "ruturaj-gaikwad",
+  "name": "Ruturaj Gaikwad",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "devon-conway",
+  "name": "Devon Conway",
+  "role": "BAT",
+  "country": "New Zealand"
+ },
+ {
+  "id": "rahul-tripathi",
+  "name": "Rahul Tripathi",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shaik-rasheed",
+  "name": "Shaik Rasheed",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "rohit-sharma",
+  "name": "Rohit Sharma",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "suryakumar-yadav",
+  "name": "Suryakumar Yadav",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "tilak-varma",
+  "name": "Tilak Varma",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "virat-kohli",
+  "name": "Virat Kohli",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "rajat-patidar",
+  "name": "Rajat Patidar",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "tim-david",
+  "name": "Tim David",
+  "role": "BAT",
+  "country": "Australia"
+ },
+ {
+  "id": "devdutt-padikkal",
+  "name": "Devdutt Padikkal",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "rinku-singh",
+  "name": "Rinku Singh",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "ajinkya-rahane",
+  "name": "Ajinkya Rahane",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "angkrish-raghuvanshi",
+  "name": "Angkrish Raghuvanshi",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "travis-head",
+  "name": "Travis Head",
+  "role": "BAT",
+  "country": "Australia"
+ },
+ {
+  "id": "abhinav-manohar",
+  "name": "Abhinav Manohar",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "aniket-verma",
+  "name": "Aniket Verma",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "yashasvi-jaiswal",
+  "name": "Yashasvi Jaiswal",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shimron-hetmyer",
+  "name": "Shimron Hetmyer",
+  "role": "BAT",
+  "country": "West Indies"
+ },
+ {
+  "id": "nitish-rana",
+  "name": "Nitish Rana",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shubham-dubey",
+  "name": "Shubham Dubey",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "vaibhav-suryavanshi",
+  "name": "Vaibhav Suryavanshi",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shubman-gill",
+  "name": "Shubman Gill",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "sai-sudharsan",
+  "name": "Sai Sudharsan",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shahrukh-khan",
+  "name": "Shahrukh Khan",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "glenn-phillips",
+  "name": "Glenn Phillips",
+  "role": "BAT",
+  "country": "New Zealand"
+ },
+ {
+  "id": "jake-fraser-mcgurk",
+  "name": "Jake Fraser-McGurk",
+  "role": "BAT",
+  "country": "Australia"
+ },
+ {
+  "id": "faf-du-plessis",
+  "name": "Faf du Plessis",
+  "role": "BAT",
+  "country": "South Africa"
+ },
+ {
+  "id": "ashutosh-sharma",
+  "name": "Ashutosh Sharma",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "sameer-rizvi",
+  "name": "Sameer Rizvi",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "karun-nair",
+  "name": "Karun Nair",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shreyas-iyer",
+  "name": "Shreyas Iyer",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shashank-singh",
+  "name": "Shashank Singh",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "nehal-wadhera",
+  "name": "Nehal Wadhera",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "ayush-badoni",
+  "name": "Ayush Badoni",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "david-miller",
+  "name": "David Miller",
+  "role": "BAT",
+  "country": "South Africa"
+ },
+ {
+  "id": "aiden-markram",
+  "name": "Aiden Markram",
+  "role": "BAT",
+  "country": "South Africa"
+ },
+ {
+  "id": "abdul-samad",
+  "name": "Abdul Samad",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "shivam-dube",
+  "name": "Shivam Dube",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "ravindra-jadeja",
+  "name": "Ravindra Jadeja",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "ravichandran-ashwin",
+  "name": "Ravichandran Ashwin",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "rachin-ravindra",
+  "name": "Rachin Ravindra",
+  "role": "AR",
+  "country": "New Zealand"
+ },
+ {
+  "id": "sam-curran",
+  "name": "Sam Curran",
+  "role": "AR",
+  "country": "England"
+ },
+ {
+  "id": "vijay-shankar",
+  "name": "Vijay Shankar",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "deepak-hooda",
+  "name": "Deepak Hooda",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "hardik-pandya",
+  "name": "Hardik Pandya",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "will-jacks",
+  "name": "Will Jacks",
+  "role": "AR",
+  "country": "England"
+ },
+ {
+  "id": "naman-dhir",
+  "name": "Naman Dhir",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "mitchell-santner",
+  "name": "Mitchell Santner",
+  "role": "AR",
+  "country": "New Zealand"
+ },
+ {
+  "id": "liam-livingstone",
+  "name": "Liam Livingstone",
+  "role": "AR",
+  "country": "England"
+ },
+ {
+  "id": "krunal-pandya",
+  "name": "Krunal Pandya",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "romario-shepherd",
+  "name": "Romario Shepherd",
+  "role": "AR",
+  "country": "West Indies"
+ },
+ {
+  "id": "swapnil-singh",
+  "name": "Swapnil Singh",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "sunil-narine",
+  "name": "Sunil Narine",
+  "role": "AR",
+  "country": "West Indies"
+ },
+ {
+  "id": "andre-russell",
+  "name": "Andre Russell",
+  "role": "AR",
+  "country": "West Indies"
+ },
+ {
+  "id": "ramandeep-singh",
+  "name": "Ramandeep Singh",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "venkatesh-iyer",
+  "name": "Venkatesh Iyer",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "abhishek-sharma",
+  "name": "Abhishek Sharma",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "nitish-kumar-reddy",
+  "name": "Nitish Kumar Reddy",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "kamindu-mendis",
+  "name": "Kamindu Mendis",
+  "role": "AR",
+  "country": "Sri Lanka"
+ },
+ {
+  "id": "riyan-parag",
+  "name": "Riyan Parag",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "wanindu-hasaranga",
+  "name": "Wanindu Hasaranga",
+  "role": "AR",
+  "country": "Sri Lanka"
+ },
+ {
+  "id": "rahul-tewatia",
+  "name": "Rahul Tewatia",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "washington-sundar",
+  "name": "Washington Sundar",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "axar-patel",
+  "name": "Axar Patel",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "marcus-stoinis",
+  "name": "Marcus Stoinis",
+  "role": "AR",
+  "country": "Australia"
+ },
+ {
+  "id": "glenn-maxwell",
+  "name": "Glenn Maxwell",
+  "role": "AR",
+  "country": "Australia"
+ },
+ {
+  "id": "marco-jansen",
+  "name": "Marco Jansen",
+  "role": "AR",
+  "country": "South Africa"
+ },
+ {
+  "id": "harpreet-brar",
+  "name": "Harpreet Brar",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "mitchell-marsh",
+  "name": "Mitchell Marsh",
+  "role": "AR",
+  "country": "Australia"
+ },
+ {
+  "id": "shahbaz-ahmed",
+  "name": "Shahbaz Ahmed",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "matheesha-pathirana",
+  "name": "Matheesha Pathirana",
+  "role": "BOWL",
+  "country": "Sri Lanka"
+ },
+ {
+  "id": "noor-ahmad",
+  "name": "Noor Ahmad",
+  "role": "BOWL",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "khaleel-ahmed",
+  "name": "Khaleel Ahmed",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "anshul-kamboj",
+  "name": "Anshul Kamboj",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "mukesh-choudhary",
+  "name": "Mukesh Choudhary",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "jasprit-bumrah",
+  "name": "Jasprit Bumrah",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "trent-boult",
+  "name": "Trent Boult",
+  "role": "BOWL",
+  "country": "New Zealand"
+ },
+ {
+  "id": "deepak-chahar",
+  "name": "Deepak Chahar",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "karn-sharma",
+  "name": "Karn Sharma",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "ashwani-kumar",
+  "name": "Ashwani Kumar",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "josh-hazlewood",
+  "name": "Josh Hazlewood",
+  "role": "BOWL",
+  "country": "Australia"
+ },
+ {
+  "id": "yash-dayal",
+  "name": "Yash Dayal",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "bhuvneshwar-kumar",
+  "name": "Bhuvneshwar Kumar",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "suyash-sharma",
+  "name": "Suyash Sharma",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "varun-chakaravarthy",
+  "name": "Varun Chakaravarthy",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "harshit-rana",
+  "name": "Harshit Rana",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "anrich-nortje",
+  "name": "Anrich Nortje",
+  "role": "BOWL",
+  "country": "South Africa"
+ },
+ {
+  "id": "vaibhav-arora",
+  "name": "Vaibhav Arora",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "spencer-johnson",
+  "name": "Spencer Johnson",
+  "role": "BOWL",
+  "country": "Australia"
+ },
+ {
+  "id": "pat-cummins",
+  "name": "Pat Cummins",
+  "role": "BOWL",
+  "country": "Australia"
+ },
+ {
+  "id": "mohammed-shami",
+  "name": "Mohammed Shami",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "harshal-patel",
+  "name": "Harshal Patel",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "adam-zampa",
+  "name": "Adam Zampa",
+  "role": "BOWL",
+  "country": "Australia"
+ },
+ {
+  "id": "rahul-chahar",
+  "name": "Rahul Chahar",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "sandeep-sharma",
+  "name": "Sandeep Sharma",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "jofra-archer",
+  "name": "Jofra Archer",
+  "role": "BOWL",
+  "country": "England"
+ },
+ {
+  "id": "maheesh-theekshana",
+  "name": "Maheesh Theekshana",
+  "role": "BOWL",
+  "country": "Sri Lanka"
+ },
+ {
+  "id": "tushar-deshpande",
+  "name": "Tushar Deshpande",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "rashid-khan",
+  "name": "Rashid Khan",
+  "role": "BOWL",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "mohammed-siraj",
+  "name": "Mohammed Siraj",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "kagiso-rabada",
+  "name": "Kagiso Rabada",
+  "role": "BOWL",
+  "country": "South Africa"
+ },
+ {
+  "id": "prasidh-krishna",
+  "name": "Prasidh Krishna",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "sai-kishore",
+  "name": "Sai Kishore",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "gerald-coetzee",
+  "name": "Gerald Coetzee",
+  "role": "BOWL",
+  "country": "South Africa"
+ },
+ {
+  "id": "kuldeep-yadav",
+  "name": "Kuldeep Yadav",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "mitchell-starc",
+  "name": "Mitchell Starc",
+  "role": "BOWL",
+  "country": "Australia"
+ },
+ {
+  "id": "t-natarajan",
+  "name": "T Natarajan",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "mukesh-kumar",
+  "name": "Mukesh Kumar",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "mohit-sharma",
+  "name": "Mohit Sharma",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "arshdeep-singh",
+  "name": "Arshdeep Singh",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "yuzvendra-chahal",
+  "name": "Yuzvendra Chahal",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "lockie-ferguson",
+  "name": "Lockie Ferguson",
+  "role": "BOWL",
+  "country": "New Zealand"
+ },
+ {
+  "id": "mayank-yadav",
+  "name": "Mayank Yadav",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "ravi-bishnoi",
+  "name": "Ravi Bishnoi",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "avesh-khan",
+  "name": "Avesh Khan",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "mohsin-khan",
+  "name": "Mohsin Khan",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "akash-deep",
+  "name": "Akash Deep",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "jonny-bairstow",
+  "name": "Jonny Bairstow",
+  "role": "WK",
+  "country": "England"
+ },
+ {
+  "id": "shai-hope",
+  "name": "Shai Hope",
+  "role": "WK",
+  "country": "West Indies"
+ },
+ {
+  "id": "ks-bharat",
+  "name": "KS Bharat",
+  "role": "WK",
+  "country": "India"
+ },
+ {
+  "id": "harry-brook",
+  "name": "Harry Brook",
+  "role": "BAT",
+  "country": "England"
+ },
+ {
+  "id": "kane-williamson",
+  "name": "Kane Williamson",
+  "role": "BAT",
+  "country": "New Zealand"
+ },
+ {
+  "id": "david-warner",
+  "name": "David Warner",
+  "role": "BAT",
+  "country": "Australia"
+ },
+ {
+  "id": "steve-smith",
+  "name": "Steve Smith",
+  "role": "BAT",
+  "country": "Australia"
+ },
+ {
+  "id": "rovman-powell",
+  "name": "Rovman Powell",
+  "role": "BAT",
+  "country": "West Indies"
+ },
+ {
+  "id": "rilee-rossouw",
+  "name": "Rilee Rossouw",
+  "role": "BAT",
+  "country": "South Africa"
+ },
+ {
+  "id": "finn-allen",
+  "name": "Finn Allen",
+  "role": "BAT",
+  "country": "New Zealand"
+ },
+ {
+  "id": "prithvi-shaw",
+  "name": "Prithvi Shaw",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "mayank-agarwal",
+  "name": "Mayank Agarwal",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "manish-pandey",
+  "name": "Manish Pandey",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "sarfaraz-khan",
+  "name": "Sarfaraz Khan",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "mahipal-lomror",
+  "name": "Mahipal Lomror",
+  "role": "BAT",
+  "country": "India"
+ },
+ {
+  "id": "cameron-green",
+  "name": "Cameron Green",
+  "role": "AR",
+  "country": "Australia"
+ },
+ {
+  "id": "daryl-mitchell",
+  "name": "Daryl Mitchell",
+  "role": "AR",
+  "country": "New Zealand"
+ },
+ {
+  "id": "chris-woakes",
+  "name": "Chris Woakes",
+  "role": "AR",
+  "country": "England"
+ },
+ {
+  "id": "jason-holder",
+  "name": "Jason Holder",
+  "role": "AR",
+  "country": "West Indies"
+ },
+ {
+  "id": "mohammad-nabi",
+  "name": "Mohammad Nabi",
+  "role": "AR",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "azmatullah-omarzai",
+  "name": "Azmatullah Omarzai",
+  "role": "AR",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "moeen-ali",
+  "name": "Moeen Ali",
+  "role": "AR",
+  "country": "England"
+ },
+ {
+  "id": "shardul-thakur",
+  "name": "Shardul Thakur",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "jayant-yadav",
+  "name": "Jayant Yadav",
+  "role": "AR",
+  "country": "India"
+ },
+ {
+  "id": "mustafizur-rahman",
+  "name": "Mustafizur Rahman",
+  "role": "BOWL",
+  "country": "Bangladesh"
+ },
+ {
+  "id": "mujeeb-ur-rahman",
+  "name": "Mujeeb Ur Rahman",
+  "role": "BOWL",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "naveen-ul-haq",
+  "name": "Naveen-ul-Haq",
+  "role": "BOWL",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "fazalhaq-farooqi",
+  "name": "Fazalhaq Farooqi",
+  "role": "BOWL",
+  "country": "Afghanistan"
+ },
+ {
+  "id": "alzarri-joseph",
+  "name": "Alzarri Joseph",
+  "role": "BOWL",
+  "country": "West Indies"
+ },
+ {
+  "id": "mark-wood",
+  "name": "Mark Wood",
+  "role": "BOWL",
+  "country": "England"
+ },
+ {
+  "id": "reece-topley",
+  "name": "Reece Topley",
+  "role": "BOWL",
+  "country": "England"
+ },
+ {
+  "id": "lungi-ngidi",
+  "name": "Lungi Ngidi",
+  "role": "BOWL",
+  "country": "South Africa"
+ },
+ {
+  "id": "tabraiz-shamsi",
+  "name": "Tabraiz Shamsi",
+  "role": "BOWL",
+  "country": "South Africa"
+ },
+ {
+  "id": "umesh-yadav",
+  "name": "Umesh Yadav",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "ishant-sharma",
+  "name": "Ishant Sharma",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "umran-malik",
+  "name": "Umran Malik",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "navdeep-saini",
+  "name": "Navdeep Saini",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "kartik-tyagi",
+  "name": "Kartik Tyagi",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "chetan-sakariya",
+  "name": "Chetan Sakariya",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "piyush-chawla",
+  "name": "Piyush Chawla",
+  "role": "BOWL",
+  "country": "India"
+ },
+ {
+  "id": "kuldeep-sen",
+  "name": "Kuldeep Sen",
+  "role": "BOWL",
+  "country": "India"
+ }
+]

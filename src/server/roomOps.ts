@@ -1,0 +1,310 @@
+/**
+ * Room rules shared by the browser-only backend and the Netlify Function.
+ * Everything here is pure: it takes a room (or inputs) and returns/edits a
+ * room, throwing `RoomError` with a player-facing message when a rule fails.
+ */
+import { MOCK_ROOMS } from '../data/mockAuction';
+import { PLAYERS } from '../data/players';
+import { TEAMS } from '../data/teams';
+import { seedFromString, simulateAuction } from '../lib/auctionSim';
+import { buildSquad } from '../lib/squad';
+import { applyTrade, validateTrade, type TradeDraft } from '../lib/trade';
+import { validateXI } from '../lib/xi';
+import { LiveRuleError, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
+import type { AuctionRoom, Trade } from '../types/auction';
+import type { TeamId } from '../types/team';
+
+export class RoomError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
+
+export type TradeAction = 'accept' | 'reject' | 'cancel';
+
+/** Who is acting: the team they claimed in this room and the name they claimed it with. */
+export interface Actor {
+  teamId: TeamId;
+  name: string;
+}
+
+export type RoomCommand =
+  | { type: 'join'; teamId: TeamId; name: string }
+  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number }
+  | { type: 'pauseAuction'; actor: Actor }
+  | { type: 'resumeAuction'; actor: Actor }
+  | { type: 'stopAuction'; actor: Actor }
+  | { type: 'setTimer'; actor: Actor; timerSec: number }
+  | { type: 'bid'; actor: Actor; playerId: string }
+  | { type: 'saveXI'; teamId: TeamId; playerIds: string[] | null }
+  | { type: 'proposeTrade'; draft: TradeDraft }
+  | { type: 'respondTrade'; tradeId: string; action: TradeAction }
+  | { type: 'reset' };
+
+export interface CreateRoomInput {
+  roomName: string;
+  hostName: string;
+  teamId: TeamId;
+}
+
+// ---------- codes ----------
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function randomCode(): string {
+  return Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+}
+
+export const isValidCode = (code: string) => /^[A-Z0-9]{6}$/.test(code);
+
+// ---------- seeds ----------
+
+export function isSeedRoom(code: string): boolean {
+  return MOCK_ROOMS.some((r) => r.code === code);
+}
+
+export function seedRoom(code: string): AuctionRoom | null {
+  const seed = MOCK_ROOMS.find((r) => r.code === code);
+  return seed ? { ...structuredClone(seed), version: 0 } : null;
+}
+
+// ---------- creation ----------
+
+const cleanName = (raw: unknown, field: string): string => {
+  const name = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
+  if (!name) throw new RoomError(`Enter ${field}`);
+  if (name.length > 24) throw new RoomError(`Keep ${field} to 24 characters`);
+  return name;
+};
+
+const isTeamId = (id: unknown): id is TeamId => TEAMS.some((t) => t.id === id);
+
+export function createEmptyRoom(input: CreateRoomInput, code: string, now = new Date()): AuctionRoom {
+  const hostName = cleanName(input.hostName, 'your name');
+  if (!isTeamId(input.teamId)) throw new RoomError('Pick a franchise');
+  const roomName = typeof input.roomName === 'string' ? input.roomName.trim().slice(0, 40) : '';
+  return {
+    code,
+    name: roomName || 'New Auction',
+    status: 'lobby',
+    purseCr: 120,
+    maxSquadSize: 25,
+    maxOverseas: 8,
+    createdAt: now.toISOString(),
+    version: 1,
+    hostTeamId: input.teamId,
+    trades: [],
+    participants: TEAMS.map((team) => ({
+      teamId: team.id,
+      ownerName: team.id === input.teamId ? hostName : '',
+      purchases: [],
+    })),
+  };
+}
+
+const AI_OWNERS = ['Aarav', 'Diya', 'Kabir', 'Meera', 'Rohan', 'Ananya', 'Vihaan', 'Isha', 'Arjun', 'Zara'];
+export const AI_SUFFIX = ' (AI)';
+
+/** A room whose squads were filled by a full AI auction over the pool. */
+export function createSimulatedRoom(code: string, now = new Date()): AuctionRoom {
+  const config = { seed: seedFromString(code), purseCr: 120, minSquadSize: 18, maxSquadSize: 25, maxOverseas: 8 };
+  const { purchases, lots } = simulateAuction(
+    TEAMS.map((t) => t.id),
+    PLAYERS,
+    config,
+  );
+  return {
+    code,
+    name: 'AI Mock Auction',
+    status: 'completed',
+    purseCr: config.purseCr,
+    maxSquadSize: config.maxSquadSize,
+    maxOverseas: config.maxOverseas,
+    createdAt: now.toISOString(),
+    version: 1,
+    trades: [],
+    auctionLog: lots,
+    participants: TEAMS.map((team, i) => ({
+      teamId: team.id,
+      ownerName: `${AI_OWNERS[i % AI_OWNERS.length]}${AI_SUFFIX}`,
+      purchases: purchases[team.id],
+    })),
+  };
+}
+
+// ---------- commands ----------
+
+const newTradeId = () => `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** A team a new player may take: unowned, or run by an AI owner. */
+export const isClaimable = (ownerName: string) => !ownerName || ownerName.endsWith(AI_SUFFIX);
+
+/** The actor must own the team they say they're acting for. */
+function requireMember(room: AuctionRoom, actor: Actor | undefined): Actor {
+  const p = actor && room.participants.find((x) => x.teamId === actor.teamId);
+  if (!actor || !p || isClaimable(p.ownerName) || p.ownerName.trim().toLowerCase() !== String(actor.name ?? '').trim().toLowerCase()) {
+    throw new RoomError('Join a team in this room first', 403);
+  }
+  return actor;
+}
+
+/** Only the room's creator runs the auction (older rooms without a host: any member). */
+function requireHost(room: AuctionRoom, actor: Actor | undefined): void {
+  const a = requireMember(room, actor);
+  if (room.hostTeamId && a.teamId !== room.hostTeamId) {
+    const host = room.participants.find((p) => p.teamId === room.hostTeamId);
+    throw new RoomError(`Only the host${host?.ownerName ? ` (${host.ownerName})` : ''} can do that`, 403);
+  }
+}
+
+/** Runs the live-auction clock. Returns a new room if a lot closed, else null. */
+export function settleRoom(room: AuctionRoom, now = new Date()): AuctionRoom | null {
+  if (room.live?.state !== 'running') return null;
+  const next = structuredClone(room);
+  if (!settleLive(next, now.getTime())) return null;
+  next.version = (room.version ?? 0) + 1;
+  return next;
+}
+
+const live = <T>(fn: () => T): T => {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof LiveRuleError) throw new RoomError(e.message, 409);
+    throw e;
+  }
+};
+
+/**
+ * Applies one command to a copy of the room and returns the new room with a
+ * bumped version. Throws RoomError when the command breaks a rule.
+ */
+export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date()): AuctionRoom {
+  if (cmd.type === 'reset') {
+    const seed = seedRoom(room.code);
+    if (!seed) throw new RoomError('Only demo rooms can be reset');
+    return { ...seed, version: (room.version ?? 0) + 1 };
+  }
+
+  const next = structuredClone(room);
+  const iso = now.toISOString();
+  const t = now.getTime();
+  // The clock runs first, so a late bid can't land on a player whose time is up.
+  settleLive(next, t);
+
+  switch (cmd.type) {
+    case 'startAuction':
+      requireHost(next, cmd.actor);
+      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize }, t));
+      break;
+    case 'pauseAuction':
+      requireHost(next, cmd.actor);
+      live(() => pauseLive(next, t));
+      break;
+    case 'resumeAuction':
+      requireHost(next, cmd.actor);
+      live(() => resumeLive(next, t));
+      break;
+    case 'stopAuction':
+      requireHost(next, cmd.actor);
+      live(() => stopLive(next, t));
+      break;
+    case 'setTimer':
+      requireHost(next, cmd.actor);
+      live(() => setTimer(next, Number(cmd.timerSec)));
+      break;
+    case 'bid': {
+      const actor = requireMember(next, cmd.actor);
+      live(() => placeBid(next, actor.teamId, String(cmd.playerId), t));
+      break;
+    }
+    case 'join': {
+      const name = cleanName(cmd.name, 'your name');
+      const p = next.participants.find((x) => x.teamId === cmd.teamId);
+      if (!p) throw new RoomError('That franchise is not in this room');
+      const sameName = p.ownerName.trim().toLowerCase() === name.toLowerCase();
+      if (!isClaimable(p.ownerName) && !sameName) {
+        const short = TEAMS.find((t) => t.id === cmd.teamId)?.shortName ?? cmd.teamId;
+        throw new RoomError(`${short} is already taken by ${p.ownerName}. Pick another franchise.`, 409);
+      }
+      p.ownerName = name;
+      break;
+    }
+
+    case 'saveXI': {
+      const p = next.participants.find((x) => x.teamId === cmd.teamId);
+      if (!p) throw new RoomError('That franchise is not in this room');
+      if (cmd.playerIds === null) {
+        delete p.playingXI;
+        break;
+      }
+      if (!Array.isArray(cmd.playerIds)) throw new RoomError('Send a list of players');
+      const xi = buildSquad(p).filter((x) => cmd.playerIds!.includes(x.id));
+      if (xi.length !== cmd.playerIds.length) throw new RoomError('Every XI player must be in the squad');
+      const validation = validateXI(xi);
+      if (!validation.valid) throw new RoomError(validation.issues[0]);
+      p.playingXI = [...cmd.playerIds];
+      break;
+    }
+
+    case 'proposeTrade': {
+      const d = cmd.draft;
+      const draft: TradeDraft = {
+        fromTeamId: d.fromTeamId,
+        toTeamId: d.toTeamId,
+        offeredPlayerIds: Array.isArray(d.offeredPlayerIds) ? d.offeredPlayerIds.map(String) : [],
+        requestedPlayerIds: Array.isArray(d.requestedPlayerIds) ? d.requestedPlayerIds.map(String) : [],
+        cashCr: Number(d.cashCr),
+      };
+      const issues = validateTrade(next, draft);
+      if (issues.length) throw new RoomError(issues[0]);
+      const trade: Trade = { id: newTradeId(), ...draft, status: 'pending', createdAt: iso };
+      next.trades = [...(next.trades ?? []), trade];
+      break;
+    }
+
+    case 'respondTrade': {
+      const trades = next.trades ?? [];
+      const trade = trades.find((t) => t.id === cmd.tradeId);
+      if (!trade || trade.status !== 'pending') throw new RoomError('This offer is no longer open', 409);
+      trade.resolvedAt = iso;
+      if (cmd.action === 'reject') {
+        trade.status = 'rejected';
+      } else if (cmd.action === 'cancel') {
+        trade.status = 'cancelled';
+        trade.note = 'Withdrawn by the proposer';
+      } else if (cmd.action === 'accept') {
+        const issues = validateTrade(next, trade);
+        if (issues.length) {
+          trade.status = 'cancelled';
+          trade.note = `Could not complete: ${issues[0]}`;
+        } else {
+          applyTrade(next, trade);
+          trade.status = 'accepted';
+          // Other open offers that are now impossible get closed automatically.
+          for (const other of trades) {
+            if (other.status !== 'pending') continue;
+            const otherIssues = validateTrade(next, other);
+            if (otherIssues.length) {
+              other.status = 'cancelled';
+              other.resolvedAt = iso;
+              other.note = `Auto-cancelled: ${otherIssues[0]}`;
+            }
+          }
+        }
+      } else {
+        throw new RoomError('Unknown action');
+      }
+      break;
+    }
+
+    default:
+      throw new RoomError('Unknown command');
+  }
+
+  next.version = (room.version ?? 0) + 1;
+  return next;
+}

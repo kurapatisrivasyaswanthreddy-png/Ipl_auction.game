@@ -1,0 +1,78 @@
+// Mirrors the frontend types in src/types/*.ts
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlayerRole {
+  WK
+  BAT
+  AR
+  BOWL
+}
+
+enum AuctionStatus {
+  lobby
+  live
+  completed
+}
+
+model Team {
+  id             String            @id // "csk", "mi", ...
+  shortName      String
+  name           String
+  city           String
+  primaryColor   String
+  secondaryColor String
+  onPrimary      String
+  participants   TeamParticipant[]
+}
+
+model Player {
+  id         String     @id // slug, e.g. "virat-kohli"
+  name       String
+  role       PlayerRole
+  country    String
+  isOverseas Boolean
+  purchases  Purchase[]
+}
+
+model AuctionRoom {
+  code         String            @id @db.VarChar(6)
+  name         String
+  status       AuctionStatus     @default(lobby)
+  purseCr      Decimal           @db.Decimal(6, 2)
+  maxSquadSize Int               @default(25)
+  maxOverseas  Int               @default(8)
+  createdAt    DateTime          @default(now())
+  participants TeamParticipant[]
+}
+
+model TeamParticipant {
+  id        String      @id @default(cuid())
+  roomCode  String
+  teamId    String
+  ownerName String
+  room      AuctionRoom @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  team      Team        @relation(fields: [teamId], references: [id])
+  purchases Purchase[]
+
+  @@unique([roomCode, teamId])
+}
+
+model Purchase {
+  id            String          @id @default(cuid())
+  participantId String
+  playerId      String
+  priceCr       Decimal         @db.Decimal(6, 2)
+  createdAt     DateTime        @default(now())
+  participant   TeamParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  player        Player          @relation(fields: [playerId], references: [id])
+
+  @@unique([participantId, playerId])
+}

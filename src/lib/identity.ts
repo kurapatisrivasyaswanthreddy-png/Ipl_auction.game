@@ -15,7 +15,11 @@ const NAME_KEY = 'auction-arena.lastName';
 
 function readAll(): Record<string, RoomIdentity> {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, RoomIdentity>;
+    const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, RoomIdentity>;
+    }
+    return {};
   } catch {
     return {};
   }

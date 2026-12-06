@@ -1,13 +1,23 @@
+import { Search, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { getPlayer } from '../data/players';
 import { getTeam } from '../data/teams';
 import { basePrice } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
+import { matchesPlayerFilter, type RoleFilter } from '../lib/playerFilter';
 import type { AuctionRoom } from '../types/auction';
 import { OverseasBadge } from './OverseasBadge';
 import { TeamLogo } from './TeamLogo';
 
 type View = 'upcoming' | 'sold' | 'unsold';
+
+const ROLE_FILTERS: { id: RoleFilter; label: string }[] = [
+  { id: 'ALL', label: 'All' },
+  { id: 'WK', label: 'WK' },
+  { id: 'BAT', label: 'BAT' },
+  { id: 'AR', label: 'AR' },
+  { id: 'BOWL', label: 'BOWL' },
+];
 
 const ROLE_STYLE: Record<string, string> = {
   WK: 'bg-accent-yellow/10 text-accent-yellow',
@@ -19,21 +29,36 @@ const ROLE_STYLE: Record<string, string> = {
 /** Upcoming / Sold / Unsold players in a live auction. */
 export function LivePlayersList({ room }: { room: AuctionRoom }) {
   const [view, setView] = useState<View>('upcoming');
+  const [query, setQuery] = useState('');
+  const [role, setRole] = useState<RoleFilter>('ALL');
+
   const log = room.auctionLog ?? [];
   const sold = useMemo(() => log.filter((l) => l.soldTo).reverse(), [log]);
   const unsold = useMemo(() => log.filter((l) => !l.soldTo).reverse(), [log]);
   const upcoming = room.live?.queue ?? [];
 
-  // Group upcoming players by set, keeping auction order.
+  const hasFilter = query.trim().length > 0 || role !== 'ALL';
+
+  const filteredSold = useMemo(
+    () => sold.filter((l) => matchesPlayerFilter(getPlayer(l.playerId), query, role)),
+    [sold, query, role],
+  );
+  const filteredUnsold = useMemo(
+    () => unsold.filter((l) => matchesPlayerFilter(getPlayer(l.playerId), query, role)),
+    [unsold, query, role],
+  );
+
+  // Group filtered upcoming players by set, keeping auction order.
   const groups = useMemo(() => {
     const out: { set: string; ids: string[] }[] = [];
     for (const q of upcoming) {
+      if (!matchesPlayerFilter(getPlayer(q.playerId), query, role)) continue;
       const last = out[out.length - 1];
       if (last?.set === q.set) last.ids.push(q.playerId);
       else out.push({ set: q.set, ids: [q.playerId] });
     }
     return out;
-  }, [upcoming]);
+  }, [upcoming, query, role]);
 
   const tabs: { id: View; label: string; count: number }[] = [
     { id: 'upcoming', label: 'Upcoming', count: upcoming.length },
@@ -76,6 +101,45 @@ export function LivePlayersList({ room }: { room: AuctionRoom }) {
         ))}
       </div>
 
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search player or country…"
+            aria-label="Search auction players"
+            className="min-h-[36px] w-full rounded-xl border border-line bg-ink pl-8 pr-8 text-xs text-white placeholder:text-muted focus:border-accent-yellow/60 focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-white"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by role">
+          {ROLE_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={role === f.id}
+              onClick={() => setRole(f.id)}
+              className={`min-h-[32px] rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                role === f.id ? 'border-accent-yellow bg-card text-white' : 'border-line text-muted hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="mt-3 max-h-[480px] overflow-y-auto pr-1">
         {view === 'upcoming' &&
           (groups.length ? (
@@ -103,13 +167,15 @@ export function LivePlayersList({ room }: { room: AuctionRoom }) {
               ))}
             </div>
           ) : (
-            <p className="px-1 py-6 text-center text-sm text-muted">No players left to auction.</p>
+            <p className="px-1 py-6 text-center text-sm text-muted">
+              {hasFilter && upcoming.length ? 'No matching players.' : 'No players left to auction.'}
+            </p>
           ))}
 
         {view === 'sold' &&
-          (sold.length ? (
+          (filteredSold.length ? (
             <ul className="flex flex-col gap-1.5">
-              {sold.map((l) =>
+              {filteredSold.map((l) =>
                 row(
                   l.playerId,
                   <span className="flex items-center gap-2">
@@ -121,13 +187,15 @@ export function LivePlayersList({ room }: { room: AuctionRoom }) {
               )}
             </ul>
           ) : (
-            <p className="px-1 py-6 text-center text-sm text-muted">Nobody has been sold yet.</p>
+            <p className="px-1 py-6 text-center text-sm text-muted">
+              {hasFilter && sold.length ? 'No matching sold players.' : 'Nobody has been sold yet.'}
+            </p>
           ))}
 
         {view === 'unsold' &&
-          (unsold.length ? (
+          (filteredUnsold.length ? (
             <ul className="flex flex-col gap-1.5">
-              {unsold.map((l) =>
+              {filteredUnsold.map((l) =>
                 row(
                   l.playerId,
                   <span className="text-right text-xs text-muted">
@@ -138,7 +206,9 @@ export function LivePlayersList({ room }: { room: AuctionRoom }) {
               )}
             </ul>
           ) : (
-            <p className="px-1 py-6 text-center text-sm text-muted">No unsold players.</p>
+            <p className="px-1 py-6 text-center text-sm text-muted">
+              {hasFilter && unsold.length ? 'No matching unsold players.' : 'No unsold players.'}
+            </p>
           ))}
       </div>
     </section>

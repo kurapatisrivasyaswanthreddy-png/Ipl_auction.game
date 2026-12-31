@@ -96,7 +96,25 @@ describe('edge cases', () => {
     const { ranked } = rankRoom(room);
     expect(ranked.map((r) => r.valid)).toEqual([true, false]);
     expect(ranked[0].reasons[0].text).toMatch(/only team with a legal XI/);
-    expect(ranked[1].reasons[0].text).toMatch(/Ranked below every team with a legal XI/);
+    expect(ranked[1].reasons[0].text).toMatch(/can't make a legal XI, so it ranks below every team that can/);
+    expect(ranked[1].reasons[1].text).toMatch(/Closest XI breaks a rule: include at least one wicketkeeper/);
+    // No praise compared with teams that follow the rules, however good the bowlers are.
+    expect(ranked[1].reasons.some((r) => /in the room|-best/.test(r.text))).toBe(false);
+    expect(ranked[0].reasons.some((r) => /Best batting unit/.test(r.text))).toBe(true);
+  });
+
+  it("doesn't claim a lead when no team has a legal XI, and hides unplayed teams", () => {
+    const room = demoRoom();
+    const bowlers = PLAYERS.filter((p) => p.role === 'BOWL' && !p.isOverseas).slice(0, 22);
+    room.participants.forEach((p, i) => {
+      p.purchases = i < 2 ? bowlers.slice(i * 11, i * 11 + 11).map((x) => ({ playerId: x.id, priceCr: 1 })) : [];
+      if (i > 2) p.ownerName = '';
+    });
+    const { ranked, unranked } = rankRoom(room);
+    expect(ranked).toHaveLength(2);
+    expect(ranked[0].reasons[0].text).toBe("This squad can't make a legal XI. A trade could fix it.");
+    expect(ranked[0].reasons.some((r) => /Top of the table/.test(r.text))).toBe(false);
+    expect(unranked).toHaveLength(1);
   });
 
   it('handles a single ranked team without comparison text', () => {

@@ -73,7 +73,16 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
     room.participants.some((p) => p.teamId === identity.teamId && p.ownerName.trim().toLowerCase() === identity.name.toLowerCase())
       ? identity
       : null;
-  const showJoin = !me && !watching && !seed;
+  // Finished auction: people open the link to see the results, so joining waits behind a button.
+  const finished = room.status === 'completed';
+  const [joining, setJoining] = useState(false);
+  const canJoinRoom = !me && !seed;
+  const showJoin = canJoinRoom && (finished ? joining : !watching);
+  const openJoin = () => {
+    setWatching(false);
+    setJoining(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   /** Shared rooms: only your own team. Demo and browser-only rooms: any team. */
   const canEdit = (teamId: TeamId) => (me ? teamId === me.teamId : seed || !SHARED_ROOMS);
 
@@ -178,14 +187,26 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
                 next.set('team', joined.teamId);
                 setParams(next, { replace: true });
               }}
-              onWatch={() => setWatching(true)}
+              onWatch={() => {
+                setWatching(true);
+                setJoining(false);
+              }}
             />
+          </div>
+        )}
+
+        {canJoinRoom && finished && !joining && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
+            This auction is finished. You're viewing the results.
+            <button type="button" className="font-semibold text-white underline underline-offset-4" onClick={openJoin}>
+              Join or rejoin a team
+            </button>
           </div>
         )}
 
         {SHARED_ROOMS && !seed && me && (
           <div className="mt-5">
-            <InviteCard code={room.code} roomName={room.name} />
+            <InviteCard code={room.code} roomName={room.name} finished={finished} />
           </div>
         )}
 
@@ -222,7 +243,7 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
               onViewTeam={(id) => {
                 const next = new URLSearchParams(params);
                 next.set('team', id);
-                next.set('tab', 'xi');
+                next.set('tab', 'squad');
                 setParams(next, { replace: true });
               }}
             />
@@ -247,14 +268,14 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
                 ) : (
                   <ReadOnlyNotice
                     text={me ? `You can only pick the playing XI for your own team, ${getTeam(me.teamId).shortName}.` : 'Join a team to pick a playing XI.'}
-                    action={me ? { label: `Go to ${getTeam(me.teamId).shortName}`, onClick: () => setParam('team', me.teamId) } : { label: 'Join a team', onClick: () => setWatching(false) }}
+                    action={me ? { label: `Go to ${getTeam(me.teamId).shortName}`, onClick: () => setParam('team', me.teamId) } : { label: 'Join a team', onClick: openJoin }}
                   />
                 ))}
               {tab === 'trades' &&
                 (canEdit(viewId) ? (
                   <TradeWindow key={viewId} room={room} activeTeamId={viewId} actor={me ?? undefined} onRoomChange={onRoomChange} />
                 ) : (
-                  <ReadOnlyNotice text="Join a team to make and answer trade offers." action={{ label: 'Join a team', onClick: () => setWatching(false) }} />
+                  <ReadOnlyNotice text="Join a team to make and answer trade offers." action={{ label: 'Join a team', onClick: openJoin }} />
                 ))}
             </div>
           </>

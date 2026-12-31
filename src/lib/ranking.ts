@@ -105,6 +105,8 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     const squad = buildSquad(participant);
     const resolved = resolveXI(participant);
     if (!resolved) {
+      // Teams nobody plays aren't worth listing.
+      if (!participant.ownerName && squad.length === 0) continue;
       unranked.push({ team, participant, squadSize: squad.length });
       continue;
     }
@@ -124,21 +126,25 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
   // Legal XIs first, then by score.
   entries.sort((a, b) => Number(b.valid) - Number(a.valid) || b.score.total - a.score.total);
 
-  const n = entries.length;
+  // Comparisons ("best batting", "best value") are between legal XIs only.
+  const legal = entries.filter((e) => e.valid);
+  const n = legal.length;
   const rankOf = (value: (e: (typeof entries)[number]) => number, e: (typeof entries)[number]) =>
-    1 + entries.filter((o) => value(o) > value(e) + 1e-9).length;
+    1 + legal.filter((o) => value(o) > value(e) + 1e-9).length;
   const valueOf = (e: (typeof entries)[number]) => e.score.total / Math.max(e.score.costCr, 1);
-  const bestValue = Math.max(...entries.map(valueOf));
+  const bestValue = Math.max(...legal.map(valueOf));
 
   const ranked: RankedTeam[] = entries.map((e, i) => {
     const reasons: Reason[] = [];
     const s = e.score;
 
     // 1. Head-to-head with the neighbour
-    if (n > 1) {
-      if (i > 0 && entries[i - 1].valid && !e.valid) {
-        reasons.push({ tone: 'info', text: 'Ranked below every team with a legal XI.' });
-      } else if (i === 0 && e.valid && !entries[1].valid) {
+    if (!e.valid) {
+      // The auto-pick finds a legal XI whenever there is one, so the squad itself falls short.
+      reasons.push({ tone: 'minus', text: `This squad can't make a legal XI${n > 0 ? ', so it ranks below every team that can' : ''}. A trade could fix it.` });
+      for (const issue of e.issues) reasons.push({ tone: 'minus', text: `Closest XI breaks a rule: ${issue.charAt(0).toLowerCase()}${issue.slice(1)}.` });
+    } else if (entries.length > 1) {
+      if (n === 1) {
         reasons.push({ tone: 'plus', text: 'Top of the table: the only team with a legal XI.' });
       } else if (i === 0) {
         const next = entries[1];
@@ -161,7 +167,9 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     const batRank = rankOf((o) => o.score.batting, e);
     const topBat = [...e.xi].sort((a, b) => b.batting - a.batting).slice(0, 3);
     const leadBat = `${topBat[0].name}${headlineStat(topBat[0], 'bat')}`;
-    if (batRank === 1) reasons.push({ tone: 'plus', text: `Best batting unit in the room (${fmt(s.batting)}), led by ${leadBat}, with ${names(topBat.slice(1))}.` });
+    if (!e.valid) {
+      // Not compared with legal XIs.
+    } else if (batRank === 1) reasons.push({ tone: 'plus', text: `Best batting unit in the room (${fmt(s.batting)}), led by ${leadBat}, with ${names(topBat.slice(1))}.` });
     else if (batRank <= 3 && batRank < n) reasons.push({ tone: 'plus', text: `${ordinal(batRank)}-best batting (${fmt(s.batting)}), built around ${leadBat}.` });
     else if (n >= 4 && batRank === n) reasons.push({ tone: 'minus', text: `Weakest batting line-up in the room (${fmt(s.batting)}).` });
     else if (n >= 4 && batRank > n - 3) reasons.push({ tone: 'minus', text: `Batting ranks ${ordinal(batRank)} of ${n} and lacks top-order firepower.` });
@@ -170,7 +178,9 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     const bowlRank = rankOf((o) => o.score.bowling, e);
     const topBowl = [...e.xi].sort((a, b) => b.bowling - a.bowling).slice(0, 3);
     const leadBowl = `${topBowl[0].name}${headlineStat(topBowl[0], 'bowl')}`;
-    if (bowlRank === 1) reasons.push({ tone: 'plus', text: `Most potent attack in the room (${fmt(s.bowling)}), spearheaded by ${leadBowl}, with ${names(topBowl.slice(1))}.` });
+    if (!e.valid) {
+      // Not compared with legal XIs.
+    } else if (bowlRank === 1) reasons.push({ tone: 'plus', text: `Most potent attack in the room (${fmt(s.bowling)}), spearheaded by ${leadBowl}, with ${names(topBowl.slice(1))}.` });
     else if (bowlRank <= 3 && bowlRank < n) reasons.push({ tone: 'plus', text: `${ordinal(bowlRank)}-best bowling attack (${fmt(s.bowling)}), led by ${leadBowl}.` });
     else if (n >= 4 && bowlRank === n) reasons.push({ tone: 'minus', text: `Weakest bowling attack in the room (${fmt(s.bowling)}).` });
     else if (n >= 4 && bowlRank > n - 3) reasons.push({ tone: 'minus', text: `Bowling ranks ${ordinal(bowlRank)} of ${n} and could leak runs at the death.` });
@@ -190,7 +200,7 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     else if (s.battingDepth <= 5) reasons.push({ tone: 'minus', text: `Long tail, with only ${s.battingDepth} players rated 60+ with the bat.` });
 
     // 6. Value and overseas usage
-    if (n > 1 && valueOf(e) === bestValue) reasons.push({ tone: 'plus', text: `Best value XI in the room: ${fmt(s.total)} pts for ${formatCr(s.costCr)}.` });
+    if (e.valid && n > 1 && valueOf(e) === bestValue) reasons.push({ tone: 'plus', text: `Best value XI in the room: ${fmt(s.total)} pts for ${formatCr(s.costCr)}.` });
     const overseasInSquad = e.squad.filter((p) => p.isOverseas).length;
     if (s.overseas < XI_RULES.maxOverseas && overseasInSquad > s.overseas)
       reasons.push({ tone: 'info', text: `Uses only ${s.overseas} of ${XI_RULES.maxOverseas} overseas slots.` });
@@ -205,8 +215,7 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
 
     // 8. Where the XI came from
     if (e.staleSaved) reasons.push({ tone: 'info', text: 'Saved XI is no longer valid after a trade, so the auto-picked XI is ranked instead.' });
-    else if (e.source === 'auto') reasons.push({ tone: 'info', text: 'No XI saved by the owner, so the auto-picked best XI is ranked.' });
-    for (const issue of e.issues) reasons.push({ tone: 'minus', text: `Illegal XI: ${issue.toLowerCase()}.` });
+    else if (e.source === 'auto' && e.valid) reasons.push({ tone: 'info', text: 'No XI saved by the owner, so the auto-picked best XI is ranked.' });
 
     // 9. Franchise history: context only, not part of the score.
     const history = franchiseSummary(e.team.id);

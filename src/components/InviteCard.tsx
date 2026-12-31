@@ -4,10 +4,12 @@ import { useState } from 'react';
 interface InviteCardProps {
   code: string;
   roomName: string;
+  /** The auction is over: the link now shares the results. */
+  finished?: boolean;
 }
 
 /** Room code + one-tap sharing of the invite link. */
-export function InviteCard({ code, roomName }: InviteCardProps) {
+export function InviteCard({ code, roomName, finished = false }: InviteCardProps) {
   const link = `${window.location.origin}/room/${code}`;
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -27,17 +29,17 @@ export function InviteCard({ code, roomName }: InviteCardProps) {
 
   async function share() {
     try {
-      await navigator.share({ title: 'Auction Arena', text: `Join my IPL auction "${roomName}" on Auction Arena. Room code ${code}`, url: link });
+      await navigator.share({ title: 'Auction Arena', text: finished ? `See every team from my IPL auction "${roomName}" on Auction Arena.` : `Join my IPL auction "${roomName}" on Auction Arena. Room code ${code}`, url: link });
     } catch {
       // Share sheet closed or unavailable: nothing to do.
     }
   }
 
   return (
-    <section className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="Invite friends">
+    <section className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label={finished ? 'Share results' : 'Invite friends'}>
       <div className="min-w-0">
-        <p className="label-caps">Invite friends</p>
-        <p className="mt-1 text-sm text-muted">Send the link. Friends tap it, enter a name and pick a team.</p>
+        <p className="label-caps">{finished ? 'Share results' : 'Invite friends'}</p>
+        <p className="mt-1 text-sm text-muted">{finished ? 'Send the link. Anyone can see each team, its players and the rankings.' : 'Send the link. Friends tap it, enter a name and pick a team.'}</p>
         <input
           id="invite-link"
           readOnly
@@ -50,7 +52,7 @@ export function InviteCard({ code, roomName }: InviteCardProps) {
       <div className="flex shrink-0 flex-wrap gap-2">
         {canShare && (
           <button type="button" className="btn-primary flex-1 sm:flex-none" onClick={share}>
-            <Share2 size={16} /> Share invite
+            <Share2 size={16} /> {finished ? 'Share results' : 'Share invite'}
           </button>
         )}
         <button type="button" className={`${canShare ? 'btn-secondary' : 'btn-primary'} flex-1 sm:flex-none`} onClick={() => copy(link, 'link')}>

@@ -2,7 +2,7 @@ import type { Player } from '../types/player';
 import data from './generated/players.json';
 
 /**
- * The 500-player auction pool, generated from Cricsheet ball-by-ball data by
+ * The 312-player auction pool, generated from Cricsheet ball-by-ball data by
  * `npm run data:build` (see scripts/build-ipl-data.mjs). Ratings are
  * recency-weighted percentiles of real IPL batting and bowling numbers.
  * Later this becomes `GET /api/players` backed by the Prisma `Player` model.

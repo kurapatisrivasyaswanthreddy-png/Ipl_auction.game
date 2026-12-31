@@ -9,6 +9,7 @@ import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
 import { StatusState } from './StatusState';
 import { TeamLogo } from './TeamLogo';
+import { TeamTable } from './TeamTable';
 
 const TONE: Record<ReasonTone, { icon: typeof Plus; className: string }> = {
   plus: { icon: Plus, className: 'text-accent-green bg-accent-green/10' },
@@ -28,16 +29,22 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
 
   if (!ranked.length) {
     return (
-      <StatusState
-        icon={Users}
-        title="No XIs to rank yet"
-        description={`Teams need at least ${XI_RULES.size} players before their best XI can be ranked.`}
-      />
+      <div className="flex flex-col gap-6">
+        <StatusState
+          icon={Users}
+          title="No XIs to rank yet"
+          description={`Teams need at least ${XI_RULES.size} players before their best XI can be ranked.`}
+        />
+        {room.participants.some((p) => p.purchases.length > 0) && <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />}
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />
+
+      <h2 className="-mb-2 mt-2 text-lg font-bold">Why each team is ranked there</h2>
       <details className="panel group px-4 py-3 sm:px-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
           How the rankings work
@@ -51,7 +58,7 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
             <span className="text-accent-green">balance 16%</span> (bowling options, batting depth and genuine
             all-rounders).
           </p>
-          <p>A legal XI has 11 players, at least one keeper, at most four overseas players and five or more bowling options.</p>
+          <p>A legal XI has 11 players, at least one keeper, at most four overseas players and five or more bowling options. Teams whose squad can't make one rank below those that can, whatever their score.</p>
           <p>
             Player ratings come from real IPL ball-by-ball data ({PLAYER_DATA_META.matches} matches,{' '}
             {PLAYER_DATA_META.seasons[0]}–{PLAYER_DATA_META.seasons[1]}). Batting blends strike rate, average and runs
@@ -90,7 +97,7 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
 }
 
 function RankingCard({ entry, onViewTeam }: { entry: RankedTeam; onViewTeam: RankingsBoardProps['onViewTeam'] }) {
-  const { rank, team, participant, score, reasons, xi, source } = entry;
+  const { rank, team, participant, score, reasons, xi, source, valid } = entry;
   return (
     <li className="panel overflow-hidden">
       <div className="h-1" style={{ background: team.primaryColor }} aria-hidden />
@@ -113,11 +120,12 @@ function RankingCard({ entry, onViewTeam }: { entry: RankedTeam; onViewTeam: Ran
               >
                 {source === 'saved' ? 'Owner XI' : 'Auto XI'}
               </span>
+              {!valid && <span className="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-400">No legal XI</span>}
             </p>
           </div>
           <div className="shrink-0 text-right">
             <p className="label-caps">Score</p>
-            <p className="text-2xl font-extrabold tabular-nums text-accent-yellow sm:text-3xl">{score.total.toFixed(1)}</p>
+            <p className={`text-2xl font-extrabold tabular-nums ${valid ? 'text-accent-yellow' : 'text-muted'} sm:text-3xl`}>{score.total.toFixed(1)}</p>
           </div>
         </div>
 

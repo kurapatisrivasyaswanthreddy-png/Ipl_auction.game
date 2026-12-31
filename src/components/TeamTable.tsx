@@ -44,14 +44,14 @@ export function TeamTable({ room, ranked, onViewTeam }: TeamTableProps) {
       <h2 id="team-table-title" className="text-lg font-bold">
         Team by team
       </h2>
-      <p className="mt-0.5 text-sm text-muted">Tap a team to see every player it has and the price paid.</p>
+      <p className="mt-0.5 text-sm text-muted">Tap a team to see all its players and prices. Value is what its current players cost at auction.</p>
       <div className="panel mt-3 overflow-hidden">
         <div className={`${COLUMNS} label-caps border-b border-line px-3 py-2.5 !text-[10px] sm:px-5`} aria-hidden>
           <span>#</span>
           <span />
           <span>Team</span>
           <span className="hidden text-right sm:block">Players</span>
-          <span className="hidden text-right sm:block">Spent</span>
+          <span className="hidden text-right sm:block">Value</span>
           <span className="hidden text-right sm:block">Purse left</span>
           <span className="text-right">Score</span>
           <span />
@@ -68,7 +68,7 @@ export function TeamTable({ room, ranked, onViewTeam }: TeamTableProps) {
                       {team.shortName} <span className="font-medium text-muted">· {participant.ownerName || 'No owner'}</span>
                     </span>
                     <span className="block truncate text-xs tabular-nums text-muted sm:hidden">
-                      {stats.totalPlayers} players · {formatCr(stats.totalSpentCr)} spent
+                      {stats.totalPlayers} players · {formatCr(stats.remainingPurseCr)} left
                     </span>
                     {entry && !entry.valid && <span className="block text-xs font-semibold text-red-400">No legal XI</span>}
                     {!entry && <span className="block text-xs text-muted">Needs 11 players to be ranked</span>}
@@ -103,6 +103,11 @@ export function TeamTable({ room, ranked, onViewTeam }: TeamTableProps) {
                         </div>
                       ))}
                     </div>
+                  )}
+                  {!!participant.purseAdjustmentCr && (
+                    <p className="mt-4 text-xs text-muted">
+                      {participant.purseAdjustmentCr > 0 ? 'Received' : 'Paid'} {formatCr(Math.abs(participant.purseAdjustmentCr))} cash in trades, included in the purse.
+                    </p>
                   )}
                   <button type="button" className="btn-secondary mt-5" onClick={() => onViewTeam(team.id)}>
                     Open {team.shortName} squad page

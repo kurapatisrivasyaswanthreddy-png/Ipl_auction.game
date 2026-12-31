@@ -12,3 +12,7 @@ Thumbs.db
 
 # Local Netlify folder
 .netlify
+
+# ML training cache
+scripts/ml/data.pkl
+__pycache__

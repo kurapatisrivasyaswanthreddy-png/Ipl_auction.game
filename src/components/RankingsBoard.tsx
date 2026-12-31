@@ -5,6 +5,7 @@ import { formatCr } from '../lib/format';
 import { rankRoom, type RankedTeam, type ReasonTone } from '../lib/ranking';
 import { XI_RULES } from '../lib/xi';
 import type { AuctionRoom } from '../types/auction';
+import { MlRankingBoard } from './MlRankingBoard';
 import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
 import { StatusState } from './StatusState';
@@ -43,6 +44,8 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
   return (
     <div className="flex flex-col gap-6">
       <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />
+
+      <MlRankingBoard room={room} />
 
       <h2 className="-mb-2 mt-2 text-lg font-bold">Why each team is ranked there</h2>
       <details className="panel group px-4 py-3 sm:px-5">

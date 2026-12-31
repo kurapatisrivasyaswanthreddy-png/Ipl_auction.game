@@ -125,7 +125,7 @@ function ruleViolations(xi: SquadPlayer[]): number {
   );
 }
 
-const objective = (xi: SquadPlayer[]) => scoreXI(xi).total - 50 * ruleViolations(xi);
+type XIScorer = (xi: SquadPlayer[]) => number;
 
 /** Batting order: best batters first. */
 export function orderXI(xi: SquadPlayer[]): SquadPlayer[] {
@@ -135,8 +135,10 @@ export function orderXI(xi: SquadPlayer[]): SquadPlayer[] {
 /**
  * Picks the highest-scoring legal XI: greedy start, then best-swap hill
  * climbing against the scoring function (with rule violations penalised).
+ * `score` defaults to the ranking score; the AI model ranking passes its own.
  */
-export function autoPickXI(squad: SquadPlayer[]): SquadPlayer[] {
+export function autoPickXI(squad: SquadPlayer[], score: XIScorer = (xi) => scoreXI(xi).total): SquadPlayer[] {
+  const objective: XIScorer = (xi) => score(xi) - 50 * ruleViolations(xi);
   if (squad.length <= XI_RULES.size) return orderXI(squad);
 
   const strength = (p: SquadPlayer) => Math.max(p.batting, p.bowling) + (isGenuineAllRounder(p) ? 8 : 0);

@@ -1,11 +1,11 @@
 # Auction Arena: IPL Auction Game
 
-An interactive IPL mega-auction web application featuring a 500-player pool built from real Cricsheet ball-by-ball data, live multiplayer rooms, AI-simulated mock auctions, player trading, Best-XI builders, and franchise squad rankings.
+An interactive IPL mega-auction web application featuring a 312-player pool built from real Cricsheet ball-by-ball data, live multiplayer rooms, AI-simulated mock auctions, player trading, Best-XI builders, and franchise squad rankings.
 
 ## Features
 
 - **Live & AI Mock Auctions**: Create or join 6-letter auction rooms, bid in real time against friends or AI franchises, and replay completed auctions.
-- **500-Player Cricsheet Pool**: Recency-weighted batting and bowling percentile ratings derived from IPL (2008–2026) and T20I match data.
+- **312-Player Cricsheet Pool**: Recency-weighted batting and bowling percentile ratings derived from IPL (2008–2026) and T20I match data.
 - **Squad Management & Rules**: Automatic purse tracking, overseas player limits, role balance, and Best-XI selection validation.
 - **Post-Auction Trade Window**: Propose, accept, reject, or withdraw player trades with automatic validation and conflict cancellation.
 - **Franchise Rankings**: Compare built squads and Best-XI lineups on the leaderboard.
@@ -53,7 +53,7 @@ npm run build:netlify && netlify deploy --prod --dir dist --functions netlify/fu
 
 ## Player Data
 
-The 500-player pool and franchise records come from [Cricsheet](https://cricsheet.org) ball-by-ball data (IPL 2008–2026, ODC-BY 1.0). To refresh after a new season:
+The 312-player pool and franchise records come from [Cricsheet](https://cricsheet.org) ball-by-ball data (IPL 2008–2026, ODC-BY 1.0). To refresh after a new season:
 
 1. Download `ipl_json.zip` and `t20s_male_json.zip` from `cricsheet.org/downloads` and `people.csv` and `names.csv` from `cricsheet.org/register` into `data-raw/cricsheet/`. Unzip them into `ipl/` and `t20i/`.
 2. Run `npm run data:build` to regenerate `src/data/generated/players.json` and `src/data/generated/franchises.json`.

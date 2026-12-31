@@ -25,8 +25,8 @@ export function headlineStat(p: Player, kind: 'bat' | 'bowl'): string {
     : ` (${s.wkts} wkts, econ ${s.econ.toFixed(2)} in ${s.year})`;
 }
 
-/** Accepts a typed code or a pasted invite link ("…/room/VDBKVT"). */
+/** Accepts a typed code or a pasted invite ("…/room/VDBKVT", "Room code VDBKVT"). */
 export function normaliseRoomCode(raw: string): string {
-  const fromLink = raw.match(/room\/([A-Za-z0-9]{6})/i);
-  return (fromLink ? fromLink[1] : raw).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const found = raw.match(/room\/([A-Za-z0-9]{6})/i) ?? raw.match(/\bcode\b[\s:]*([A-Za-z0-9]{6})\b/i);
+  return (found ? found[1] : raw).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 }

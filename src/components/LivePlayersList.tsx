@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { getPlayer } from '../data/players';
 import { getTeam } from '../data/teams';
 import { basePrice } from '../lib/auctionSim';
@@ -26,8 +26,15 @@ const ROLE_STYLE: Record<string, string> = {
   BOWL: 'bg-red-400/10 text-red-300',
 };
 
+/** The lists only change when a player goes up or is hammered down, not on every bid or clock tick. */
+const sameLists = (a: { room: AuctionRoom }, b: { room: AuctionRoom }) =>
+  a.room.code === b.room.code &&
+  a.room.live?.lotCount === b.room.live?.lotCount &&
+  a.room.live?.queue.length === b.room.live?.queue.length &&
+  a.room.auctionLog?.length === b.room.auctionLog?.length;
+
 /** Upcoming / Sold / Unsold players in a live auction. */
-export function LivePlayersList({ room }: { room: AuctionRoom }) {
+export const LivePlayersList = memo(function LivePlayersList({ room }: { room: AuctionRoom }) {
   const [view, setView] = useState<View>('upcoming');
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<RoleFilter>('ALL');
@@ -213,4 +220,4 @@ export function LivePlayersList({ room }: { room: AuctionRoom }) {
       </div>
     </section>
   );
-}
+}, sameLists);

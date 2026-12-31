@@ -5,13 +5,16 @@
  *   GET  /api/rooms/:code?since=<ver>    → 200 room | 204 unchanged | 404
  *   POST /api/rooms/:code/commands       RoomCommand → 200 room | 4xx { error }
  *
+ * Every answer carries the server clock in `x-server-now`.
  * Storage is injected so the handler can be tested without Netlify.
  */
 import type { AuctionRoom } from '../types/auction';
 import {
   applyCommand,
+  authorizeCommand,
   createEmptyRoom,
   createSimulatedRoom,
+  isSeedRoom,
   isValidCode,
   randomCode,
   RoomError,
@@ -35,7 +38,7 @@ export interface RoomStore {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-server-now': String(Date.now()) },
   });
 
 const error = (message: string, status = 400) => json({ error: message }, status);
@@ -70,6 +73,8 @@ async function createRoomWithFreshCode(store: RoomStore, make: (code: string) =>
 }
 
 export async function handleRoomsRequest(req: Request, store: RoomStore): Promise<Response> {
+  // A bid counts from when it reached us, not after the storage round trips.
+  const receivedAt = new Date();
   try {
     const url = new URL(req.url);
     const parts = url.pathname.replace(/^\/api\/rooms\/?/, '').split('/').filter(Boolean);
@@ -102,7 +107,9 @@ export async function handleRoomsRequest(req: Request, store: RoomStore): Promis
         else stored = (await load(store, code)) ?? stored; // someone else settled it
       }
       const since = url.searchParams.get('since');
-      if (since !== null && Number(since) === (stored.room.version ?? 0)) return new Response(null, { status: 204 });
+      if (since !== null && Number(since) === (stored.room.version ?? 0)) {
+        return new Response(null, { status: 204, headers: { 'cache-control': 'no-store', 'x-server-now': String(Date.now()) } });
+      }
       return roomJson(stored.room);
     }
 
@@ -114,7 +121,8 @@ export async function handleRoomsRequest(req: Request, store: RoomStore): Promis
       for (let attempt = 0; attempt < 5; attempt++) {
         const stored = await load(store, code);
         if (!stored) return error(`No room found with code ${code}`, 404);
-        const next = applyCommand(stored.room, cmd);
+        if (!isSeedRoom(code)) authorizeCommand(stored.room, cmd);
+        const next = applyCommand(stored.room, cmd, receivedAt);
         if (await store.put(code, next, stored.etag)) return roomJson(next);
       }
       return error('The room is busy. Try again.', 503);

@@ -21,6 +21,7 @@ describe('normaliseRoomCode', () => {
     ['ABCDEFGH', 'ABCDEF'],
     ['https://auction-arena-ipl.netlify.app/room/VDBKVT?team=rr', 'VDBKVT'],
     ['Join my auction: https://auction-arena-ipl.netlify.app/room/vdbkvt', 'VDBKVT'],
+    ['Join my IPL auction "Sunday" on Auction Arena. Room code VDBKVT', 'VDBKVT'],
   ])('%s → %s', (input, out) => expect(normaliseRoomCode(input)).toBe(out));
 });
 

@@ -179,6 +179,82 @@ describe('POST /api/rooms/:code/commands', () => {
   });
 });
 
+describe('only your own team', () => {
+  const setup = async () => {
+    const { store, data } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'A', teamId: 'mi' });
+    const send = (body: unknown) => call(store, 'POST', `/api/rooms/${room.code}/commands`, body);
+    await send({ type: 'join', teamId: 'csk', name: 'B' });
+    const p = data.get(room.code)!.room.participants;
+    p.find((x) => x.teamId === 'mi')!.purchases = [{ playerId: 'tilak-varma', priceCr: 5 }];
+    p.find((x) => x.teamId === 'csk')!.purchases = [{ playerId: 'shivam-dube', priceCr: 5 }];
+    return send;
+  };
+  const mi = { teamId: 'mi', name: 'A' };
+  const csk = { teamId: 'csk', name: 'B' };
+  const draft = { fromTeamId: 'mi', toTeamId: 'csk', offeredPlayerIds: ['tilak-varma'], requestedPlayerIds: ['shivam-dube'], cashCr: 0 };
+
+  it('stops you offering, accepting or withdrawing trades for someone else', async () => {
+    const send = await setup();
+    expect((await send({ type: 'proposeTrade', draft })).status).toBe(403);
+    expect((await send({ type: 'proposeTrade', actor: csk, draft })).status).toBe(403);
+    const offer = await send({ type: 'proposeTrade', actor: mi, draft });
+    expect(offer.status).toBe(200);
+    const tradeId = offer.body.trades[0].id;
+    expect((await send({ type: 'respondTrade', actor: mi, tradeId, action: 'accept' })).status).toBe(403);
+    expect((await send({ type: 'respondTrade', actor: csk, tradeId, action: 'cancel' })).status).toBe(403);
+    expect((await send({ type: 'respondTrade', actor: csk, tradeId, action: 'accept' })).body.trades[0].status).toBe('accepted');
+  });
+
+  it("stops you changing someone else's playing XI", async () => {
+    const send = await setup();
+    expect((await send({ type: 'saveXI', actor: mi, teamId: 'csk', playerIds: null })).status).toBe(403);
+    expect((await send({ type: 'saveXI', actor: csk, teamId: 'csk', playerIds: null })).status).toBe(200);
+  });
+
+  it('explains that a team without an owner cannot answer, and survives an empty offer', async () => {
+    const send = await setup();
+    expect((await send({ type: 'proposeTrade', actor: mi, draft: { ...draft, toTeamId: 'rcb', requestedPlayerIds: [] } })).body.error).toMatch(/Nobody owns/);
+    expect((await send({ type: 'proposeTrade', actor: mi })).status).toBe(403);
+  });
+
+  it('refuses names that look like a computer-run team', async () => {
+    const send = await setup();
+    expect((await send({ type: 'join', teamId: 'rr', name: 'Bob (ai)' })).status).toBe(400);
+  });
+});
+
+describe('timing', () => {
+  it('sends the server clock with every answer, even "nothing changed"', async () => {
+    const { store } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'A', teamId: 'mi' });
+    const res = await handleRoomsRequest(req('GET', `/api/rooms/${room.code}?since=${room.version}`), store);
+    expect(res.status).toBe(204);
+    expect(Math.abs(Number(res.headers.get('x-server-now')) - Date.now())).toBeLessThan(1000);
+  });
+
+  it('accepts a bid that arrived in time even if storage is slow', async () => {
+    const { store, data } = memoryStore();
+    const actor = { teamId: 'mi', name: 'A' };
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'A', teamId: 'mi' });
+    const path = `/api/rooms/${room.code}/commands`;
+    const { body: live } = await call(store, 'POST', path, { type: 'startAuction', actor, timerSec: 5, poolSize: 80 });
+    const cur = data.get(room.code)!.room.live!.current!;
+    cur.startsAt = Date.now() - 1000;
+    cur.endsAt = Date.now() + 100; // the hammer falls while storage is still loading
+    const slow: RoomStore = {
+      ...store,
+      get: async (code) => {
+        await new Promise((r) => setTimeout(r, 200));
+        return store.get(code);
+      },
+    };
+    const bid = await call(slow, 'POST', path, { type: 'bid', actor, playerId: live.live.current.playerId });
+    expect(bid.status).toBe(200);
+    expect(bid.body.live.current.bids).toHaveLength(1);
+  });
+});
+
 describe('roomOps', () => {
   it('bumps the version on every change and never mutates the input', () => {
     const room = createEmptyRoom({ roomName: '', hostName: 'A', teamId: 'mi' }, 'ABCDEF');

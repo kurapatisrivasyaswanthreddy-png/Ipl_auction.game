@@ -23,6 +23,20 @@ describe('serverClock', () => {
     expect(serverNow()).toBe(1_699_999_998_500);
   });
 
+  it('allows for travel time and keeps the quickest sample', () => {
+    const now = 1_700_000_000_000;
+    // 400ms round trip; the server is 5s ahead and stamped it halfway through.
+    syncServerClock(now - 200 + 5_000, now - 400, now);
+    expect(serverNow()).toBe(now + 5_000);
+    // A slow, lopsided answer must not make the countdown jump...
+    syncServerClock(now + 4_000, now - 3_000, now);
+    expect(serverNow()).toBe(now + 5_000);
+    // ...until the good sample is a minute old.
+    vi.advanceTimersByTime(60_000);
+    syncServerClock(now + 60_000 - 500, now + 59_000, now + 60_000);
+    expect(serverNow()).toBe(now + 60_000);
+  });
+
   it('ignores undefined or non-finite timestamps', () => {
     syncServerClock(1_700_000_010_000);
     syncServerClock(undefined);

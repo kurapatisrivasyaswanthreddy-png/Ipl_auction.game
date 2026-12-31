@@ -76,6 +76,15 @@ describe('bidding', () => {
     expectRuleError(() => cmd(room, { type: 'bid', actor: friend, playerId: 'virat-kohli-nope' }, 2000), /no longer on the block/);
   });
 
+  it('never charges more than the price on the button when two teams tap together', () => {
+    let room = started();
+    const { playerId, basePriceCr } = room.live!.current!;
+    const tap = (actor: typeof host | typeof friend, ms: number) => cmd(room, { type: 'bid', actor, playerId, priceCr: basePriceCr }, ms);
+    room = tap(host, 2000);
+    expectRuleError(() => tap(friend, 2000), /RR bid first\. The next bid is/);
+    expect(room.live!.current!.bids).toHaveLength(1);
+  });
+
   it('stops a team that cannot afford the next bid', () => {
     let room = started();
     room.participants.find((p) => p.teamId === 'csk')!.purseAdjustmentCr = -119; // 1 Cr left
@@ -83,6 +92,18 @@ describe('bidding', () => {
     const s = bidStatus(room, 'csk', T0 + 2500);
     expect(s.ok).toBe(false);
     expect(s.reason).toMatch(/Not enough purse \(1\.00 Cr left\)/);
+  });
+});
+
+describe('trading while bidding', () => {
+  it("won't let the leading team trade away the money it has bid", () => {
+    let room = started();
+    const rr = room.participants.find((p) => p.teamId === 'rr')!;
+    rr.purchases = [{ playerId: 'ms-dhoni', priceCr: 4 }];
+    room = bid(room, host, 2000); // leads at 2 Cr, 116 Cr left before that
+    const offer = (cashCr: number): RoomCommand => ({ type: 'proposeTrade', draft: { fromTeamId: 'rr', toTeamId: 'csk', offeredPlayerIds: ['ms-dhoni'], requestedPlayerIds: [], cashCr } });
+    expectRuleError(() => cmd(room, offer(119), 2500), /short by 1\.00 Cr\) while leading the bidding for/);
+    expect(cmd(room, offer(118), 2500).trades).toHaveLength(1);
   });
 });
 

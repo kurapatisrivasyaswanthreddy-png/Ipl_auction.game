@@ -1,9 +1,10 @@
 import { Gavel, Loader2, Pause, Play, Square, Timer, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { getPlayer } from '../data/players';
 import { getTeam } from '../data/teams';
 import { formatCr, statLine } from '../lib/format';
 import type { RoomIdentity } from '../lib/identity';
+import { isPending, withPendingBid, type PendingBid } from '../lib/pendingBid';
 import { rankRoom } from '../lib/ranking';
 import { serverNow } from '../lib/serverClock';
 import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
@@ -21,6 +22,8 @@ interface LiveAuctionPanelProps {
   room: AuctionRoom;
   me: RoomIdentity | null;
   onRoomChange: (room: AuctionRoom) => void;
+  /** Fetch the latest room now, instead of waiting for the next check. */
+  onRefresh: () => void;
   onOpenTab: (tab: 'trades' | 'xi' | 'rankings') => void;
   onViewTeam: (teamId: string) => void;
 }
@@ -72,11 +75,25 @@ function useAuctionSounds(room: AuctionRoom) {
 function SoundToggle() {
   const [on, setOn] = useState(soundEnabled);
   const [, setReady] = useState(audioReady());
+  // Any press unlocks audio before the click arrives, so note what the button said when pressed.
+  const wasReady = useRef(true);
+  const notePress = () => {
+    wasReady.current = audioReady();
+  };
   return (
     <button
       type="button"
+      onPointerDown={notePress}
+      onKeyDown={notePress}
       onClick={() => {
         unlockAudio();
+        if (on && !wasReady.current) {
+          // "Tap to hear alerts": start the sound rather than switching it off.
+          wasReady.current = true;
+          setReady(true);
+          window.setTimeout(() => countdownBeep(3), 50);
+          return;
+        }
         setSoundEnabled(!on);
         setOn(!on);
         setReady(true);
@@ -102,11 +119,15 @@ function useTicker(active: boolean) {
   }, [active]);
 }
 
-export function LiveAuctionPanel({ room, me, onRoomChange, onOpenTab, onViewTeam }: LiveAuctionPanelProps) {
+export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab, onViewTeam }: LiveAuctionPanelProps) {
   const live = room.live;
   const isHost = !!me && (!room.hostTeamId || room.hostTeamId === me.teamId);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingBid, setPendingBid] = useState<PendingBid | null>(null);
+  // Show my own bid the moment I tap; the server's answer confirms or undoes it.
+  const view = useMemo(() => withPendingBid(room, pendingBid), [room, pendingBid]);
+  const sending = isPending(room, pendingBid);
 
   useTicker(live?.state === 'running');
   useAuctionSounds(room);
@@ -117,18 +138,26 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onOpenTab, onViewTeam
     try {
       onRoomChange(await fn());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
-      window.setTimeout(() => setError(null), 4000);
+      onRefresh(); // refused: something changed that this screen hasn't seen yet
+      const message = e instanceof Error ? e.message : 'Something went wrong';
+      setError(message);
+      window.setTimeout(() => setError((shown) => (shown === message ? null : shown)), 4000);
     } finally {
       setBusy(null);
     }
+  }
+
+  async function bid(me: RoomIdentity, lot: number, playerId: string, priceCr: number) {
+    setPendingBid({ lot, teamId: me.teamId, priceCr });
+    await run('bid', () => placeBid(room.code, me, playerId, priceCr));
+    setPendingBid(null);
   }
 
   if (!live) return <Lobby room={room} me={me} isHost={isHost} busy={busy} error={error} run={run} />;
   if (live.state === 'ended') return <Results room={room} onOpenTab={onOpenTab} onViewTeam={onViewTeam} />;
 
   const now = serverNow();
-  const cur = live.current;
+  const cur = view.live!.current;
   const player = cur ? getPlayer(cur.playerId) : null;
   const leader = cur?.bids[cur.bids.length - 1];
   const paused = live.state === 'paused';
@@ -136,8 +165,9 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onOpenTab, onViewTeam
   const opensIn = cur ? Math.max(0, cur.startsAt - timeRef) : 0;
   const leftMs = cur ? Math.max(0, cur.endsAt - timeRef) : 0;
   const totalMs = live.timerSec * 1000;
-  const status = me ? bidStatus(room, me.teamId, now) : null;
-  const myStats = me ? getTeamStats(buildSquad(room.participants.find((p) => p.teamId === me.teamId)!), room.purseCr) : null;
+  const status = me ? bidStatus(view, me.teamId, now) : null;
+  const mine = me ? room.participants.find((p) => p.teamId === me.teamId)! : null;
+  const myStats = mine ? getTeamStats(buildSquad(mine), room.purseCr, mine.purseAdjustmentCr ?? 0) : null;
   const last = lastResultText(room);
   const urgent = !paused && opensIn === 0 && leftMs <= 5000;
 
@@ -222,13 +252,13 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onOpenTab, onViewTeam
                       type="button"
                       className="btn-primary h-14 w-full text-lg"
                       disabled={!status.ok || busy !== null}
-                      onClick={() => run('bid', () => placeBid(room.code, me, cur.playerId))}
+                      onClick={() => bid(me, cur.lot, cur.playerId, status.amountCr)}
                     >
                       {busy === 'bid' ? <Loader2 size={20} className="animate-spin" /> : <Gavel size={20} />}
                       Bid {formatCr(status.amountCr)}
                     </button>
                     <p className="mt-2 min-h-[20px] text-center text-sm text-muted">
-                      {error ? <span className="text-red-400">{error}</span> : status.ok ? `Bidding as ${getTeam(me.teamId).shortName}` : status.reason}
+                      {error ? <span className="text-red-400">{error}</span> : sending ? 'Sending your bid…' : status.ok ? `Bidding as ${getTeam(me.teamId).shortName}` : status.reason}
                     </p>
                   </>
                 ) : (
@@ -254,7 +284,6 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onOpenTab, onViewTeam
         {isHost && (
           <HostControls room={room} paused={paused} busy={busy} run={run} me={me!} />
         )}
-        {!isHost && error && <p className="text-sm text-red-400">{error}</p>}
 
         <LivePlayersList room={room} />
       </div>
@@ -340,7 +369,7 @@ function HostControls({
   );
 }
 
-function PurseBoard({ room, leaderTeamId }: { room: AuctionRoom; leaderTeamId?: string }) {
+const PurseBoard = memo(function PurseBoard({ room, leaderTeamId }: { room: AuctionRoom; leaderTeamId?: string }) {
   return (
     <div className="panel p-4">
       <div className="flex items-baseline justify-between">
@@ -367,7 +396,7 @@ function PurseBoard({ room, leaderTeamId }: { room: AuctionRoom; leaderTeamId?: 
       </ul>
     </div>
   );
-}
+});
 
 function Lobby({
   room,

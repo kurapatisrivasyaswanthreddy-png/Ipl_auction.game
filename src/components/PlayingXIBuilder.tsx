@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ROLES } from '../data/roles';
 import { buildSquad, groupByRole } from '../lib/squad';
 import { autoPickXI, orderXI, scoreXI, validateXI, XI_RULES } from '../lib/xi';
-import { savePlayingXI } from '../services/auctionService';
+import { savePlayingXI, type Actor } from '../services/auctionService';
 import type { AuctionRoom, TeamParticipant } from '../types/auction';
 import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
@@ -13,19 +13,21 @@ import { StatusState } from './StatusState';
 interface PlayingXIBuilderProps {
   room: AuctionRoom;
   participant: TeamParticipant;
+  /** Who I am in a shared room; absent where one person plays every team. */
+  actor?: Actor;
   onRoomChange: (room: AuctionRoom) => void;
 }
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-export function PlayingXIBuilder({ room, participant, onRoomChange }: PlayingXIBuilderProps) {
+export function PlayingXIBuilder({ room, participant, actor, onRoomChange }: PlayingXIBuilderProps) {
   const squad = useMemo(() => buildSquad(participant), [participant]);
   const groups = useMemo(() => groupByRole(squad), [squad]);
   const savedIds = participant.playingXI ?? null;
 
-  const [selected, setSelected] = useState<string[]>(
-    () => savedIds?.filter((id) => squad.some((p) => p.id === id)) ?? [],
-  );
+  const [picked, setSelected] = useState<string[]>(() => savedIds ?? []);
+  // A player traded away while this page is open must not keep using up a place.
+  const selected = useMemo(() => picked.filter((id) => squad.some((p) => p.id === id)), [picked, squad]);
   const [busy, setBusy] = useState<'save' | 'clear' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,14 +50,14 @@ export function PlayingXIBuilder({ room, participant, onRoomChange }: PlayingXIB
 
   function toggle(id: string) {
     setError(null);
-    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < XI_RULES.size ? [...cur, id] : cur));
+    setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : full ? selected : [...selected, id]);
   }
 
   async function persist(ids: string[] | null) {
     setBusy(ids ? 'save' : 'clear');
     setError(null);
     try {
-      onRoomChange(await savePlayingXI(room.code, participant.teamId, ids));
+      onRoomChange(await savePlayingXI(room.code, participant.teamId, ids, actor));
       if (!ids) setSelected([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the XI');

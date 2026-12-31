@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLAYERS } from '../data/players';
 import { demoRoom } from '../test/helpers';
 import { rankRoom, resolveXI } from './ranking';
 import { buildSquad } from './squad';
@@ -84,6 +85,18 @@ describe('edge cases', () => {
     const room = demoRoom();
     for (const p of room.participants) p.purchases = [];
     expect(rankRoom(room)).toEqual({ ranked: [], unranked: expect.any(Array) });
+  });
+
+  it('never claims a negative lead over a team whose XI is illegal', () => {
+    const room = demoRoom();
+    room.participants = room.participants.slice(0, 2);
+    // Eleven strong bowlers: no keeper, so illegal however high it scores.
+    const bowlers = PLAYERS.filter((p) => p.role === 'BOWL' && !p.isOverseas).slice(0, 11);
+    room.participants[1].purchases = bowlers.map((p) => ({ playerId: p.id, priceCr: 1 }));
+    const { ranked } = rankRoom(room);
+    expect(ranked.map((r) => r.valid)).toEqual([true, false]);
+    expect(ranked[0].reasons[0].text).toMatch(/only team with a legal XI/);
+    expect(ranked[1].reasons[0].text).toMatch(/Ranked below every team with a legal XI/);
   });
 
   it('handles a single ranked team without comparison text', () => {

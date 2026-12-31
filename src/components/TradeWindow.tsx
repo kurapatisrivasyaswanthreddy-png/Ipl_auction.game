@@ -4,7 +4,8 @@ import { getTeam } from '../data/teams';
 import { formatCr } from '../lib/format';
 import { buildSquad, sortSquad } from '../lib/squad';
 import { previewTrade, validateTrade, type TradeDraft } from '../lib/trade';
-import { proposeTrade, respondToTrade, type TradeAction } from '../services/auctionService';
+import { isClaimable, NO_OWNER_TO_ANSWER } from '../server/roomOps';
+import { proposeTrade, respondToTrade, type Actor, type TradeAction } from '../services/auctionService';
 import type { AuctionRoom, TeamParticipant, TeamStats, Trade } from '../types/auction';
 import type { TeamId } from '../types/team';
 import { SelectablePlayerRow } from './SelectablePlayerRow';
@@ -14,13 +15,18 @@ import { TradeCard } from './TradeCard';
 interface TradeWindowProps {
   room: AuctionRoom;
   activeTeamId: TeamId;
+  /** Who I am in a shared room; absent where one person plays every team. */
+  actor?: Actor;
   onRoomChange: (room: AuctionRoom) => void;
 }
 
-export function TradeWindow({ room, activeTeamId, onRoomChange }: TradeWindowProps) {
+export function TradeWindow({ room, activeTeamId, actor, onRoomChange }: TradeWindowProps) {
   const me = room.participants.find((p) => p.teamId === activeTeamId)!;
   const others = room.participants.filter((p) => p.teamId !== activeTeamId);
-  const [partnerId, setPartnerId] = useState<TeamId>(others[0].teamId);
+  const [partnerId, setPartnerId] = useState<TeamId>(
+    // In a shared room, start with a team whose owner can answer.
+    () => ((actor && others.find((p) => !isClaimable(p.ownerName))) || others[0]).teamId,
+  );
   const partner = others.find((p) => p.teamId === partnerId) ?? others[0];
 
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -37,7 +43,7 @@ export function TradeWindow({ room, activeTeamId, onRoomChange }: TradeWindowPro
     setBusyId(trade.id);
     setListError(null);
     try {
-      onRoomChange(await respondToTrade(room.code, trade.id, action));
+      onRoomChange(await respondToTrade(room.code, trade.id, action, actor));
     } catch (e) {
       setListError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -81,7 +87,7 @@ export function TradeWindow({ room, activeTeamId, onRoomChange }: TradeWindowPro
           </div>
         </div>
 
-        <TradeComposer key={`${me.teamId}-${partner.teamId}`} room={room} me={me} partner={partner} onRoomChange={onRoomChange} />
+        <TradeComposer key={`${me.teamId}-${partner.teamId}`} room={room} me={me} partner={partner} actor={actor} onRoomChange={onRoomChange} />
       </section>
 
       {listError && <p className="-mb-6 text-sm text-red-400">{listError}</p>}
@@ -149,24 +155,28 @@ interface ComposerProps {
   room: AuctionRoom;
   me: TeamParticipant;
   partner: TeamParticipant;
+  actor?: Actor;
   onRoomChange: (room: AuctionRoom) => void;
 }
 
-function TradeComposer({ room, me, partner, onRoomChange }: ComposerProps) {
+function TradeComposer({ room, me, partner, actor, onRoomChange }: ComposerProps) {
   const mySquad = useMemo(() => sortSquad(buildSquad(me)), [me]);
   const theirSquad = useMemo(() => sortSquad(buildSquad(partner)), [partner]);
   const myTeam = getTeam(me.teamId);
   const theirTeam = getTeam(partner.teamId);
 
-  const [give, setGive] = useState<string[]>([]);
-  const [get, setGet] = useState<string[]>([]);
+  const [givePicked, setGive] = useState<string[]>([]);
+  const [getPicked, setGet] = useState<string[]>([]);
+  // Forget picks that left the squad in another trade: they can't be unticked any more.
+  const give = givePicked.filter((id) => mySquad.some((p) => p.id === id));
+  const get = getPicked.filter((id) => theirSquad.some((p) => p.id === id));
   const [cash, setCash] = useState('');
   const [cashDir, setCashDir] = useState<'pay' | 'receive'>('pay');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  const cashAmount = Math.max(0, Number(cash) || 0);
+  const cashAmount = Math.round(Math.max(0, Number(cash) || 0) * 100) / 100;
   const draft: TradeDraft = {
     fromTeamId: me.teamId,
     toTeamId: partner.teamId,
@@ -175,7 +185,8 @@ function TradeComposer({ room, me, partner, onRoomChange }: ComposerProps) {
     cashCr: cashDir === 'pay' ? cashAmount : -cashAmount,
   };
   const touched = give.length + get.length > 0 || cashAmount > 0;
-  const issues = touched ? validateTrade(room, draft) : [];
+  const noOwner = !!actor && isClaimable(partner.ownerName);
+  const issues = noOwner ? [NO_OWNER_TO_ANSWER] : touched ? validateTrade(room, draft) : [];
   const preview = previewTrade(room, draft);
 
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => {
@@ -188,7 +199,7 @@ function TradeComposer({ room, me, partner, onRoomChange }: ComposerProps) {
     setSubmitting(true);
     setError(null);
     try {
-      onRoomChange(await proposeTrade(room.code, draft));
+      onRoomChange(await proposeTrade(room.code, draft, actor));
       setGive([]);
       setGet([]);
       setCash('');

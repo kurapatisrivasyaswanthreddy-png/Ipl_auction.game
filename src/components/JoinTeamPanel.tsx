@@ -22,7 +22,10 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
   const [error, setError] = useState<string | null>(null);
 
   const open = room.participants.filter((p) => isClaimable(p.ownerName));
-  const canJoin = name.trim().length > 0 && teamId !== null && !busy;
+  /** Your own team under the same name (new phone, cleared browser): you can take it back. */
+  const isMine = (ownerName: string) => !isClaimable(ownerName) && ownerName.toLowerCase() === name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const selectedOwner = room.participants.find((p) => p.teamId === teamId)?.ownerName ?? '';
+  const canJoin = name.trim().length > 0 && teamId !== null && (isClaimable(selectedOwner) || isMine(selectedOwner)) && !busy;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -31,7 +34,9 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
     setError(null);
     try {
       const updated = await joinRoom(room.code, teamId, name.trim());
-      const me = { teamId, name: name.trim() };
+      // Use the name as the server saved it (it tidies spaces), or we'd not be recognised as the owner.
+      const saved = updated.participants.find((p) => p.teamId === teamId)?.ownerName;
+      const me = { teamId, name: saved || name.trim() };
       setIdentity(room.code, me);
       onJoined(updated, me);
     } catch (err) {
@@ -48,7 +53,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
       <p className="mt-1 text-sm text-muted">
         {open.length
           ? `Enter your name and pick one of the ${open.length} open franchise${open.length === 1 ? '' : 's'}.`
-          : 'Every franchise is taken. Watch the room, or ask the host to start a new one.'}
+          : 'Every franchise is taken. If one is yours, enter the same name to take it back. Otherwise, just watch.'}
       </p>
 
       <form onSubmit={submit} className="mt-5 flex flex-col gap-5">
@@ -75,7 +80,8 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {room.participants.map((p) => {
               const team = getTeam(p.teamId);
-              const free = isClaimable(p.ownerName);
+              const mine = isMine(p.ownerName);
+              const free = isClaimable(p.ownerName) || mine;
               const selected = teamId === p.teamId;
               return (
                 <button
@@ -99,7 +105,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">{team.shortName}</span>
                     <span className={`block truncate text-[11px] ${free ? 'text-accent-green' : 'text-muted'}`}>
-                      {!p.ownerName ? 'Open' : free ? `Open · ${p.ownerName}` : p.ownerName}
+                      {!p.ownerName ? 'Open' : mine ? `Rejoin · ${p.ownerName}` : free ? `Open · ${p.ownerName}` : p.ownerName}
                     </span>
                   </span>
                 </button>

@@ -20,6 +20,7 @@ export interface TradePreview {
 }
 
 const findParticipant = (room: AuctionRoom, id: TeamId) => room.participants.find((p) => p.teamId === id);
+const round2 = (n: number) => Math.round(n * 100) / 100;
 const playerName = (id: string) => getPlayer(id)?.name ?? id;
 
 function purchasesAfter(own: TeamParticipant, other: TeamParticipant, outgoing: string[], incoming: string[]): Purchase[] {
@@ -68,17 +69,31 @@ export function validateTrade(room: AuctionRoom, draft: TradeDraft): string[] {
   if (issues.length) return issues;
 
   const preview = previewTrade(room, draft)!;
+  // The team leading on the current player has already committed that money and squad place.
+  const cur = room.live?.current;
+  const leader = cur?.bids[cur.bids.length - 1];
+  const committed = (teamId: TeamId, stats: TeamStats): TeamStats =>
+    cur && leader?.teamId === teamId
+      ? {
+          ...stats,
+          totalPlayers: stats.totalPlayers + 1,
+          overseasPlayers: stats.overseasPlayers + (getPlayer(cur.playerId)?.isOverseas ? 1 : 0),
+          remainingPurseCr: round2(stats.remainingPurseCr - leader.priceCr),
+        }
+      : stats;
   const checks: [typeof fromTeam, TeamStats][] = [
-    [fromTeam, preview.from],
-    [toTeam, preview.to],
+    [fromTeam, committed(from.teamId, preview.from)],
+    [toTeam, committed(to.teamId, preview.to)],
   ];
   for (const [team, stats] of checks) {
+    const before = issues.length;
     if (stats.totalPlayers > room.maxSquadSize)
       issues.push(`${team.shortName} would exceed the ${room.maxSquadSize}-player squad limit`);
     if (stats.overseasPlayers > room.maxOverseas)
       issues.push(`${team.shortName} would have ${stats.overseasPlayers} overseas players (max ${room.maxOverseas})`);
     if (stats.remainingPurseCr < 0)
       issues.push(`${team.shortName} can't afford this (short by ${formatCr(-stats.remainingPurseCr)})`);
+    if (issues.length > before && leader?.teamId === team.id) issues[issues.length - 1] += ` while leading the bidding for ${playerName(cur!.playerId)}`;
   }
   return issues;
 }
@@ -91,8 +106,8 @@ export function applyTrade(room: AuctionRoom, draft: TradeDraft): void {
   const toNext = purchasesAfter(to, from, draft.requestedPlayerIds, draft.offeredPlayerIds);
   from.purchases = fromNext;
   to.purchases = toNext;
-  from.purseAdjustmentCr = (from.purseAdjustmentCr ?? 0) - draft.cashCr;
-  to.purseAdjustmentCr = (to.purseAdjustmentCr ?? 0) + draft.cashCr;
+  from.purseAdjustmentCr = round2((from.purseAdjustmentCr ?? 0) - draft.cashCr);
+  to.purseAdjustmentCr = round2((to.purseAdjustmentCr ?? 0) + draft.cashCr);
   // A saved XI that loses a player is kept as-is: it becomes "stale", the
   // rankings fall back to the auto-picked XI and the owner is asked to re-pick.
 }

@@ -16,14 +16,13 @@ import { TradeWindow } from '../components/TradeWindow';
 import { getTeam, isTeamId } from '../data/teams';
 import { useAuctionRoom } from '../hooks/useAuctionRoom';
 import { getIdentity, type RoomIdentity } from '../lib/identity';
-import { isClaimable } from '../server/roomOps';
 import { isSeedRoom, resetRoom, SHARED_ROOMS } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import type { TeamId } from '../types/team';
 
 export function AuctionRoomPage() {
   const { code } = useParams();
-  const { state, setRoom } = useAuctionRoom(code);
+  const { state, setRoom, refresh } = useAuctionRoom(code);
 
   if (state.status === 'loading') return <StatusState loading title="Loading room" />;
   if (state.status === 'error')
@@ -45,7 +44,7 @@ export function AuctionRoomPage() {
       />
     );
 
-  return <RoomDashboard key={state.room.code} room={state.room} onRoomChange={setRoom} />;
+  return <RoomDashboard key={state.room.code} room={state.room} onRoomChange={setRoom} onRefresh={refresh} />;
 }
 
 function ReadOnlyNotice({ text, action }: { text: string; action: { label: string; onClick: () => void } }) {
@@ -61,7 +60,7 @@ function ReadOnlyNotice({ text, action }: { text: string; action: { label: strin
   );
 }
 
-function RoomDashboard({ room, onRoomChange }: { room: AuctionRoom; onRoomChange: (room: AuctionRoom) => void }) {
+function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; onRoomChange: (room: AuctionRoom) => void; onRefresh: () => void }) {
   const [params, setParams] = useSearchParams();
   const [resetting, setResetting] = useState(false);
   const [identity, setMe] = useState<RoomIdentity | null>(() => getIdentity(room.code));
@@ -74,8 +73,7 @@ function RoomDashboard({ room, onRoomChange }: { room: AuctionRoom; onRoomChange
     room.participants.some((p) => p.teamId === identity.teamId && p.ownerName.trim().toLowerCase() === identity.name.toLowerCase())
       ? identity
       : null;
-  const hasOpenTeams = room.participants.some((p) => isClaimable(p.ownerName));
-  const showJoin = !me && !watching && !seed && hasOpenTeams;
+  const showJoin = !me && !watching && !seed;
   /** Shared rooms: only your own team. Demo and browser-only rooms: any team. */
   const canEdit = (teamId: TeamId) => (me ? teamId === me.teamId : seed || !SHARED_ROOMS);
 
@@ -202,6 +200,7 @@ function RoomDashboard({ room, onRoomChange }: { room: AuctionRoom; onRoomChange
                 room={room}
                 me={me}
                 onRoomChange={onRoomChange}
+                onRefresh={onRefresh}
                 onOpenTab={(t) => setParam('tab', t)}
                 onViewTeam={(id) => {
                   const next = new URLSearchParams(params);
@@ -244,7 +243,7 @@ function RoomDashboard({ room, onRoomChange }: { room: AuctionRoom; onRoomChange
               {tab === 'squad' && <SquadOverview room={room} participant={participant} />}
               {tab === 'xi' &&
                 (canEdit(viewId) ? (
-                  <PlayingXIBuilder key={`${viewId}-${(participant.playingXI ?? []).join()}`} room={room} participant={participant} onRoomChange={onRoomChange} />
+                  <PlayingXIBuilder key={`${viewId}-${(participant.playingXI ?? []).join()}`} room={room} participant={participant} actor={me ?? undefined} onRoomChange={onRoomChange} />
                 ) : (
                   <ReadOnlyNotice
                     text={me ? `You can only pick the playing XI for your own team, ${getTeam(me.teamId).shortName}.` : 'Join a team to pick a playing XI.'}
@@ -253,7 +252,7 @@ function RoomDashboard({ room, onRoomChange }: { room: AuctionRoom; onRoomChange
                 ))}
               {tab === 'trades' &&
                 (canEdit(viewId) ? (
-                  <TradeWindow key={viewId} room={room} activeTeamId={viewId} onRoomChange={onRoomChange} />
+                  <TradeWindow key={viewId} room={room} activeTeamId={viewId} actor={me ?? undefined} onRoomChange={onRoomChange} />
                 ) : (
                   <ReadOnlyNotice text="Join a team to make and answer trade offers." action={{ label: 'Join a team', onClick: () => setWatching(false) }} />
                 ))}

@@ -23,6 +23,8 @@ export class RoomError extends Error {
   }
 }
 
+export const NO_OWNER_TO_ANSWER = 'Nobody owns that team, so no one can answer the offer';
+
 export type TradeAction = 'accept' | 'reject' | 'cancel';
 
 /** Who is acting: the team they claimed in this room and the name they claimed it with. */
@@ -38,10 +40,11 @@ export type RoomCommand =
   | { type: 'resumeAuction'; actor: Actor }
   | { type: 'stopAuction'; actor: Actor }
   | { type: 'setTimer'; actor: Actor; timerSec: number }
-  | { type: 'bid'; actor: Actor; playerId: string }
-  | { type: 'saveXI'; teamId: TeamId; playerIds: string[] | null }
-  | { type: 'proposeTrade'; draft: TradeDraft }
-  | { type: 'respondTrade'; tradeId: string; action: TradeAction }
+  /** `priceCr`: the price the player saw. Optional so pages loaded before this field keep working. */
+  | { type: 'bid'; actor: Actor; playerId: string; priceCr?: number }
+  | { type: 'saveXI'; actor?: Actor; teamId: TeamId; playerIds: string[] | null }
+  | { type: 'proposeTrade'; actor?: Actor; draft: TradeDraft }
+  | { type: 'respondTrade'; actor?: Actor; tradeId: string; action: TradeAction }
   | { type: 'reset' };
 
 export interface CreateRoomInput {
@@ -76,6 +79,8 @@ export function seedRoom(code: string): AuctionRoom | null {
 const cleanName = (raw: unknown, field: string): string => {
   const name = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
   if (!name) throw new RoomError(`Enter ${field}`);
+  // Names with this ending mark computer-run teams, which anyone may take over.
+  if (name.toLowerCase().endsWith(AI_SUFFIX.toLowerCase())) throw new RoomError('Names can\'t end with "(AI)"');
   if (name.length > 24) throw new RoomError(`Keep ${field} to 24 characters`);
   return name;
 };
@@ -160,6 +165,28 @@ function requireHost(room: AuctionRoom, actor: Actor | undefined): void {
   }
 }
 
+/**
+ * Shared rooms: XIs and trades may only be changed by the team they belong to.
+ * The demo room and browser-only rooms are single-player playgrounds where one
+ * person acts for every team, so callers there skip this check.
+ */
+export function authorizeCommand(room: AuctionRoom, cmd: RoomCommand): void {
+  const mustBe = (actor: Actor | undefined, teamId: TeamId | undefined) => {
+    if (requireMember(room, actor).teamId !== teamId) throw new RoomError('You can only do this for your own team', 403);
+  };
+  if (cmd.type === 'saveXI') mustBe(cmd.actor, cmd.teamId);
+  else if (cmd.type === 'proposeTrade') {
+    mustBe(cmd.actor, cmd.draft?.fromTeamId);
+    const partner = room.participants.find((p) => p.teamId === cmd.draft?.toTeamId);
+    if (partner && isClaimable(partner.ownerName)) throw new RoomError(NO_OWNER_TO_ANSWER);
+  } else if (cmd.type === 'respondTrade') {
+    const trade = room.trades?.find((t) => t.id === cmd.tradeId);
+    // A missing trade gets its own message from applyCommand.
+    if (trade) mustBe(cmd.actor, cmd.action === 'cancel' ? trade.fromTeamId : trade.toTeamId);
+    else requireMember(room, cmd.actor);
+  }
+}
+
 /** Runs the live-auction clock. Returns a new room if a lot closed, else null. */
 export function settleRoom(room: AuctionRoom, now = new Date()): AuctionRoom | null {
   if (room.live?.state !== 'running') return null;
@@ -218,7 +245,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
       break;
     case 'bid': {
       const actor = requireMember(next, cmd.actor);
-      live(() => placeBid(next, actor.teamId, String(cmd.playerId), t));
+      live(() => placeBid(next, actor.teamId, String(cmd.playerId), t, cmd.priceCr));
       break;
     }
     case 'join': {
@@ -252,12 +279,13 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
 
     case 'proposeTrade': {
       const d = cmd.draft;
+      if (!d || typeof d !== 'object') throw new RoomError('Send a trade offer');
       const draft: TradeDraft = {
         fromTeamId: d.fromTeamId,
         toTeamId: d.toTeamId,
         offeredPlayerIds: Array.isArray(d.offeredPlayerIds) ? d.offeredPlayerIds.map(String) : [],
         requestedPlayerIds: Array.isArray(d.requestedPlayerIds) ? d.requestedPlayerIds.map(String) : [],
-        cashCr: Number(d.cashCr),
+        cashCr: Math.round(Number(d.cashCr) * 100) / 100,
       };
       const issues = validateTrade(next, draft);
       if (issues.length) throw new RoomError(issues[0]);

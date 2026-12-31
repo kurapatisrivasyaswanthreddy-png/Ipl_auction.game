@@ -109,8 +109,14 @@ function localBackend(): Backend {
 
 // ---------- server backend (Netlify) ----------
 
+const READ_TIMEOUT_MS = 8000;
+
+/** Aborts after `ms`; undefined on old browsers without AbortSignal.timeout. */
+const timeoutSignal = (ms: number) => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined);
+
 async function api<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T | null }> {
   let res: Response;
+  const sentAt = Date.now();
   try {
     res = await fetch(`/api/rooms${path}`, {
       ...init,
@@ -119,6 +125,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<{ status: numbe
   } catch {
     throw new Error("Can't reach the server. Check your internet connection and try again.");
   }
+  const clock = Number(res.headers.get('x-server-now') ?? NaN);
+  syncServerClock(clock, sentAt, Date.now());
   if (res.status === 204) return { status: 204, body: null };
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok && res.status !== 404) throw new Error(body?.error ?? `Server error (${res.status})`);
@@ -129,7 +137,10 @@ function remoteBackend(): Backend {
   return {
     async get(code, since) {
       const q = since !== undefined ? `?since=${since}` : '';
-      const { status, body } = await api<AuctionRoom>(`/${encodeURIComponent(code.toUpperCase())}${q}`);
+      const { status, body } = await api<AuctionRoom>(`/${encodeURIComponent(code.toUpperCase())}${q}`, {
+        // A request lost on a weak signal must not freeze the auction.
+        signal: timeoutSignal(READ_TIMEOUT_MS),
+      });
       if (status === 204) return 'unchanged';
       if (status === 404) return null;
       return body;
@@ -155,21 +166,7 @@ export const SHARED_ROOMS = import.meta.env.VITE_BACKEND === 'netlify';
 
 let backend: Backend | null = null;
 
-/** Wraps a backend so every room received also syncs the server clock. */
-function withClock(b: Backend): Backend {
-  const sync = <T extends AuctionRoom | null | 'unchanged'>(r: T): T => {
-    if (r && r !== 'unchanged') syncServerClock(SHARED_ROOMS ? r.serverNow : Date.now());
-    return r;
-  };
-  return {
-    get: async (code, since) => sync(await b.get(code, since)),
-    create: async (input) => sync(await b.create(input)),
-    simulate: async () => sync(await b.simulate()),
-    command: async (code, cmd) => sync(await b.command(code, cmd)),
-  };
-}
-
-const be = () => (backend ??= withClock(SHARED_ROOMS ? remoteBackend() : localBackend()));
+const be = () => (backend ??= SHARED_ROOMS ? remoteBackend() : localBackend());
 
 // ---------- public API (unchanged for the UI) ----------
 
@@ -211,16 +208,16 @@ export function joinRoom(code: string, teamId: TeamId, name: string): Promise<Au
 }
 
 /** Saves (or clears, with `null`) a team's playing XI. */
-export function savePlayingXI(code: string, teamId: TeamId, playerIds: string[] | null): Promise<AuctionRoom> {
-  return be().command(code, { type: 'saveXI', teamId, playerIds });
+export function savePlayingXI(code: string, teamId: TeamId, playerIds: string[] | null, actor?: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'saveXI', actor, teamId, playerIds });
 }
 
-export function proposeTrade(code: string, draft: TradeDraft): Promise<AuctionRoom> {
-  return be().command(code, { type: 'proposeTrade', draft });
+export function proposeTrade(code: string, draft: TradeDraft, actor?: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'proposeTrade', actor, draft });
 }
 
-export function respondToTrade(code: string, tradeId: string, action: TradeAction): Promise<AuctionRoom> {
-  return be().command(code, { type: 'respondTrade', tradeId, action });
+export function respondToTrade(code: string, tradeId: string, action: TradeAction, actor?: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'respondTrade', actor, tradeId, action });
 }
 
 // ---------- live auction ----------
@@ -241,6 +238,7 @@ export function setBidTimer(code: string, actor: Actor, timerSec: number): Promi
   return be().command(code, { type: 'setTimer', actor, timerSec });
 }
 
-export function placeBid(code: string, actor: Actor, playerId: string): Promise<AuctionRoom> {
-  return be().command(code, { type: 'bid', actor, playerId });
+/** `priceCr` is the price on the button; the server refuses the bid if it has moved on. */
+export function placeBid(code: string, actor: Actor, playerId: string, priceCr: number): Promise<AuctionRoom> {
+  return be().command(code, { type: 'bid', actor, playerId, priceCr });
 }

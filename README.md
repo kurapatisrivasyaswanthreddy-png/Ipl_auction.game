@@ -14,7 +14,7 @@ An interactive IPL mega-auction web application featuring a 500-player pool buil
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (13 test suites, 154 unit tests)
+- **Testing**: Vitest (15 test suites, 171 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -33,7 +33,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (154 tests across 13 files)
+# Run unit tests (171 tests across 15 files)
 npm test
 
 # Production build
@@ -44,7 +44,7 @@ npm run build
 
 Live site: https://auction-arena-ipl.netlify.app
 
-On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serves `/api/rooms` and stores each room in Netlify Blobs (`src/server/roomsApi.ts`, domain rules in `src/server/roomOps.ts`). Conditional writes (`onlyIfMatch` / `onlyIfNew`) prevent concurrent players from overwriting each other, and open rooms poll every 4 seconds.
+On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serves `/api/rooms` and stores each room in Netlify Blobs (`src/server/roomsApi.ts`, domain rules in `src/server/roomOps.ts`). Conditional writes (`onlyIfMatch` / `onlyIfNew`) prevent concurrent players from overwriting each other, and open rooms check for changes: about every 0.3 s after the last answer while bidding is open, 1 s between players, 1.5 s in the lobby or when paused, and 4 s once finished (`src/lib/livePolling.ts`). Hidden tabs don't poll.
 
 ```bash
 npm run dev:netlify   # App + rooms API locally at http://localhost:8888

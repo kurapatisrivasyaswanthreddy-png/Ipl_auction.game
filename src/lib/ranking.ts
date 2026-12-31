@@ -136,7 +136,11 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
 
     // 1. Head-to-head with the neighbour
     if (n > 1) {
-      if (i === 0) {
+      if (i > 0 && entries[i - 1].valid && !e.valid) {
+        reasons.push({ tone: 'info', text: 'Ranked below every team with a legal XI.' });
+      } else if (i === 0 && e.valid && !entries[1].valid) {
+        reasons.push({ tone: 'plus', text: 'Top of the table: the only team with a legal XI.' });
+      } else if (i === 0) {
         const next = entries[1];
         const gap = biggestGap(s, next.score, 1);
         reasons.push({
@@ -158,7 +162,7 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     const topBat = [...e.xi].sort((a, b) => b.batting - a.batting).slice(0, 3);
     const leadBat = `${topBat[0].name}${headlineStat(topBat[0], 'bat')}`;
     if (batRank === 1) reasons.push({ tone: 'plus', text: `Best batting unit in the room (${fmt(s.batting)}), led by ${leadBat}, with ${names(topBat.slice(1))}.` });
-    else if (batRank <= 3) reasons.push({ tone: 'plus', text: `${ordinal(batRank)}-best batting (${fmt(s.batting)}), built around ${leadBat}.` });
+    else if (batRank <= 3 && batRank < n) reasons.push({ tone: 'plus', text: `${ordinal(batRank)}-best batting (${fmt(s.batting)}), built around ${leadBat}.` });
     else if (n >= 4 && batRank === n) reasons.push({ tone: 'minus', text: `Weakest batting line-up in the room (${fmt(s.batting)}).` });
     else if (n >= 4 && batRank > n - 3) reasons.push({ tone: 'minus', text: `Batting ranks ${ordinal(batRank)} of ${n} and lacks top-order firepower.` });
 
@@ -167,7 +171,7 @@ export function rankRoom(room: AuctionRoom): RoomRanking {
     const topBowl = [...e.xi].sort((a, b) => b.bowling - a.bowling).slice(0, 3);
     const leadBowl = `${topBowl[0].name}${headlineStat(topBowl[0], 'bowl')}`;
     if (bowlRank === 1) reasons.push({ tone: 'plus', text: `Most potent attack in the room (${fmt(s.bowling)}), spearheaded by ${leadBowl}, with ${names(topBowl.slice(1))}.` });
-    else if (bowlRank <= 3) reasons.push({ tone: 'plus', text: `${ordinal(bowlRank)}-best bowling attack (${fmt(s.bowling)}), led by ${leadBowl}.` });
+    else if (bowlRank <= 3 && bowlRank < n) reasons.push({ tone: 'plus', text: `${ordinal(bowlRank)}-best bowling attack (${fmt(s.bowling)}), led by ${leadBowl}.` });
     else if (n >= 4 && bowlRank === n) reasons.push({ tone: 'minus', text: `Weakest bowling attack in the room (${fmt(s.bowling)}).` });
     else if (n >= 4 && bowlRank > n - 3) reasons.push({ tone: 'minus', text: `Bowling ranks ${ordinal(bowlRank)} of ${n} and could leak runs at the death.` });
 

@@ -69,7 +69,7 @@ export function pauseLive(room: AuctionRoom, now: number): void {
 export function resumeLive(room: AuctionRoom, now: number): void {
   const live = requireLive(room);
   if (live.state !== 'paused') throw new LiveRuleError('The auction is not paused');
-  const shift = now - (live.pausedAt ?? now);
+  const shift = Math.max(0, now - (live.pausedAt ?? now));
   if (live.current) {
     live.current.startsAt += shift;
     // Give at least 5 seconds after a pause so nobody is caught out.
@@ -131,11 +131,16 @@ export function bidStatus(room: AuctionRoom, teamId: TeamId, now: number): BidSt
   return { ok: true, amountCr };
 }
 
-export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, now: number): void {
+export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, now: number, expectedCr?: number): void {
   const cur = room.live?.current;
   if (!cur || cur.playerId !== playerId) throw new LiveRuleError('That player is no longer on the block');
   const status = bidStatus(room, teamId, now);
   if (!status.ok) throw new LiveRuleError(status.reason ?? 'You cannot bid right now');
+  // Two teams tapped at once: never charge the slower one more than it agreed to.
+  if (expectedCr !== undefined && expectedCr !== status.amountCr) {
+    const leader = cur.bids[cur.bids.length - 1];
+    throw new LiveRuleError(`${leader ? `${getTeam(leader.teamId).shortName} bid first. ` : ''}The next bid is ${formatCr(status.amountCr)}`);
+  }
   cur.bids.push({ teamId, priceCr: status.amountCr });
   // Every bid resets the clock.
   cur.endsAt = Math.max(cur.endsAt, now + room.live!.timerSec * 1000);

@@ -5,6 +5,7 @@ import { AuctionReplay } from '../components/AuctionReplay';
 import { InviteCard } from '../components/InviteCard';
 import { JoinTeamPanel } from '../components/JoinTeamPanel';
 import { LiveAuctionPanel } from '../components/LiveAuctionPanel';
+import { LiveStandings } from '../components/LiveStandings';
 import { PlayingXIBuilder } from '../components/PlayingXIBuilder';
 import { RankingsBoard } from '../components/RankingsBoard';
 import { isRoomTab, RoomTabs, type RoomTab } from '../components/RoomTabs';
@@ -238,6 +239,11 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           <div className="mt-8">
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Best XI rankings</h1>
             <p className="mb-6 mt-1 text-sm text-muted">Every team's best XI compared, with the reasons behind each position.</p>
+            {room.live && !finished && (
+              <div className="mb-8">
+                <LiveStandings room={room} myTeamId={me?.teamId} />
+              </div>
+            )}
             <RankingsBoard
               room={room}
               onViewTeam={(id) => {

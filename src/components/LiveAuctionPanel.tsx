@@ -14,6 +14,7 @@ import { isClaimable } from '../server/roomOps';
 import { controlAuction, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
+import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
 import { RankingsBoard } from './RankingsBoard';
 import { TeamLogo } from './TeamLogo';
@@ -298,6 +299,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
             </p>
           </div>
         )}
+        <LiveStandings room={room} myTeamId={me?.teamId} />
         <PurseBoard room={room} leaderTeamId={leader?.teamId} />
       </aside>
     </div>

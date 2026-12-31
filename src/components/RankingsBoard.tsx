@@ -9,7 +9,7 @@ import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
 import { StatusState } from './StatusState';
 import { TeamLogo } from './TeamLogo';
-import { TeamTable } from './TeamTable';
+import { TeamRankingTable } from './TeamRankingTable';
 
 const TONE: Record<ReasonTone, { icon: typeof Plus; className: string }> = {
   plus: { icon: Plus, className: 'text-accent-green bg-accent-green/10' },
@@ -30,25 +30,35 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
   if (!ranked.length) {
     return (
       <div className="flex flex-col gap-6">
-        <StatusState
-          icon={Users}
-          title="No XIs to rank yet"
-          description={`Teams need at least ${XI_RULES.size} players before their best XI can be ranked.`}
-        />
-        {room.participants.some((p) => p.purchases.length > 0) && <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />}
+        {room.participants.some((p) => p.purchases.length > 0) ? (
+          <TeamRankingTable room={room} onViewTeam={onViewTeam} />
+        ) : (
+          <StatusState
+            icon={Users}
+            title="No XIs to rank yet"
+            description={`Teams need at least ${XI_RULES.size} players before they can be ranked.`}
+          />
+        )}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />
+    <div className="flex flex-col gap-8">
+      <TeamRankingTable room={room} onViewTeam={onViewTeam} />
 
-      <h2 className="-mb-2 mt-2 text-lg font-bold">Why each team is ranked there</h2>
-      <details className="panel group px-4 py-3 sm:px-5">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span>
+            Classic score <span className="font-normal text-muted">· the earlier formula, with reasons. It can order teams differently.</span>
+          </span>
+          <ChevronDown size={16} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-4 flex flex-col gap-6">
+      <details className="panel group/how px-4 py-3 sm:px-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
-          How the rankings work
-          <ChevronDown size={16} className="text-muted transition-transform group-open:rotate-180" />
+          How the classic score works
+          <ChevronDown size={16} className="text-muted transition-transform group-open/how:rotate-180" />
         </summary>
         <div className="mt-3 grid gap-2 text-sm leading-relaxed text-muted">
           <p>
@@ -92,6 +102,8 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
           </ul>
         </section>
       )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -145,12 +157,12 @@ function RankingCard({ entry, onViewTeam }: { entry: RankedTeam; onViewTeam: Ran
           })}
         </ul>
 
-        <details className="group mt-5 border-t border-line pt-4">
+        <details className="group/xi mt-5 border-t border-line pt-4">
           <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-muted hover:text-white">
             <span>
               View playing XI <span className="font-normal">· {formatCr(score.costCr)}</span>
             </span>
-            <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+            <ChevronDown size={16} className="transition-transform group-open/xi:rotate-180" />
           </summary>
           <ol className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
             {xi.map((p, i) => (

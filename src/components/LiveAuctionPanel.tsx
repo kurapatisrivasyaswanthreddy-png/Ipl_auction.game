@@ -5,7 +5,7 @@ import { getTeam } from '../data/teams';
 import { formatCr, statLine } from '../lib/format';
 import type { RoomIdentity } from '../lib/identity';
 import { isPending, withPendingBid, type PendingBid } from '../lib/pendingBid';
-import { rankRoom } from '../lib/ranking';
+import { rankByModel } from '../lib/mlRanking';
 import { serverNow } from '../lib/serverClock';
 import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
 import { buildSquad, getTeamStats } from '../lib/squad';
@@ -14,6 +14,7 @@ import { isClaimable } from '../server/roomOps';
 import { controlAuction, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
+import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
 import { RankingsBoard } from './RankingsBoard';
 import { TeamLogo } from './TeamLogo';
@@ -298,6 +299,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
             </p>
           </div>
         )}
+        <LiveStandings room={room} myTeamId={me?.teamId} />
         <PurseBoard room={room} leaderTeamId={leader?.teamId} />
       </aside>
     </div>
@@ -511,7 +513,7 @@ function Lobby({
 }
 
 function Results({ room, onOpenTab, onViewTeam }: { room: AuctionRoom; onOpenTab: LiveAuctionPanelProps['onOpenTab']; onViewTeam: (id: string) => void }) {
-  const { ranked } = useMemo(() => rankRoom(room), [room]);
+  const ranked = useMemo(() => rankByModel(room).filter((r) => r.rank !== null), [room]);
   const log = room.auctionLog ?? [];
   const sold = log.filter((l) => l.soldTo);
   const spend = sold.reduce((s, l) => s + (l.priceCr ?? 0), 0);
@@ -547,7 +549,7 @@ function Results({ room, onOpenTab, onViewTeam }: { room: AuctionRoom; onOpenTab
                   <span className="block truncate text-xs text-muted">{r.participant.ownerName}</span>
                   {!r.valid && <span className="block text-xs font-semibold text-red-400">No legal XI</span>}
                 </span>
-                <span className={`text-xl font-extrabold tabular-nums ${r.valid ? 'text-accent-yellow' : 'text-muted'}`}>{r.score.total.toFixed(1)}</span>
+                <span className={`text-xl font-extrabold tabular-nums ${r.valid ? 'text-accent-yellow' : 'text-muted'}`}>{r.total.toFixed(1)}</span>
               </li>
             ))}
           </ol>

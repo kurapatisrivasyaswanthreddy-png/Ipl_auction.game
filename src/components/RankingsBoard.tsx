@@ -9,6 +9,7 @@ import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
 import { StatusState } from './StatusState';
 import { TeamLogo } from './TeamLogo';
+import { TeamTable } from './TeamTable';
 
 const TONE: Record<ReasonTone, { icon: typeof Plus; className: string }> = {
   plus: { icon: Plus, className: 'text-accent-green bg-accent-green/10' },
@@ -28,16 +29,22 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
 
   if (!ranked.length) {
     return (
-      <StatusState
-        icon={Users}
-        title="No XIs to rank yet"
-        description={`Teams need at least ${XI_RULES.size} players before their best XI can be ranked.`}
-      />
+      <div className="flex flex-col gap-6">
+        <StatusState
+          icon={Users}
+          title="No XIs to rank yet"
+          description={`Teams need at least ${XI_RULES.size} players before their best XI can be ranked.`}
+        />
+        {room.participants.some((p) => p.purchases.length > 0) && <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />}
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <TeamTable room={room} ranked={ranked} onViewTeam={onViewTeam} />
+
+      <h2 className="-mb-2 mt-2 text-lg font-bold">Why each team is ranked there</h2>
       <details className="panel group px-4 py-3 sm:px-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
           How the rankings work

@@ -52,7 +52,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
       </h2>
       <p className="mt-1 text-sm text-muted">
         {open.length
-          ? `Enter your name and pick one of the ${open.length} open franchise${open.length === 1 ? '' : 's'}.`
+          ? `Enter your name and pick ${open.length === 1 ? 'the last open franchise' : `one of the ${open.length} open franchises`}. Rejoining? Use the same name as before.`
           : 'Every franchise is taken. If one is yours, enter the same name to take it back. Otherwise, just watch.'}
       </p>
 

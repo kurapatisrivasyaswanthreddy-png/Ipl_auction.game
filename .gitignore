@@ -14,5 +14,5 @@ Thumbs.db
 .netlify
 
 # ML training cache
-scripts/ml/data.pkl
+scripts/ml/*.pkl
 __pycache__

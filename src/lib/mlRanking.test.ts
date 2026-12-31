@@ -25,6 +25,21 @@ describe('the trained models', () => {
   });
 });
 
+describe('playing time', () => {
+  it('is high for regulars and low for players who have all but stopped', () => {
+    for (const id of ['virat-kohli', 'heinrich-klaasen', 'shubman-gill']) expect(impactOf(id).play, id).toBeGreaterThan(0.8);
+    for (const id of ['amit-mishra', 'umesh-yadav', 'david-warner']) expect(impactOf(id).play, id).toBeLessThan(0.15);
+    for (const p of PLAYERS) expect(impactOf(p.id).play).toBeLessThanOrEqual(1);
+    expect(ML_META.playingTime).toBeGreaterThan(0.6);
+  });
+
+  it('makes a regular worth more than a bigger name who rarely plays', () => {
+    const p = demoRoom().participants[0];
+    const withPlayer = (id: string) => rateTeam({ ...p, playingXI: undefined, purchases: [{ playerId: id, priceCr: 1 }] }).total;
+    expect(withPlayer('virat-kohli')).toBeGreaterThan(5 * withPlayer('david-warner'));
+  });
+});
+
 describe('rateTeam', () => {
   it('splits the squad into a legal XI and a bench, whose parts add up', () => {
     for (const p of demoRoom().participants) {

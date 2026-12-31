@@ -545,8 +545,9 @@ function Results({ room, onOpenTab, onViewTeam }: { room: AuctionRoom; onOpenTab
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{r.team.shortName}</span>
                   <span className="block truncate text-xs text-muted">{r.participant.ownerName}</span>
+                  {!r.valid && <span className="block text-xs font-semibold text-red-400">No legal XI</span>}
                 </span>
-                <span className="text-xl font-extrabold tabular-nums text-accent-yellow">{r.score.total.toFixed(1)}</span>
+                <span className={`text-xl font-extrabold tabular-nums ${r.valid ? 'text-accent-yellow' : 'text-muted'}`}>{r.score.total.toFixed(1)}</span>
               </li>
             ))}
           </ol>

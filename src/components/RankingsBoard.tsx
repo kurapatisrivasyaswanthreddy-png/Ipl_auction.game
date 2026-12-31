@@ -51,7 +51,7 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
             <span className="text-accent-green">balance 16%</span> (bowling options, batting depth and genuine
             all-rounders).
           </p>
-          <p>A legal XI has 11 players, at least one keeper, at most four overseas players and five or more bowling options.</p>
+          <p>A legal XI has 11 players, at least one keeper, at most four overseas players and five or more bowling options. Teams whose squad can't make one rank below those that can, whatever their score.</p>
           <p>
             Player ratings come from real IPL ball-by-ball data ({PLAYER_DATA_META.matches} matches,{' '}
             {PLAYER_DATA_META.seasons[0]}–{PLAYER_DATA_META.seasons[1]}). Batting blends strike rate, average and runs
@@ -90,7 +90,7 @@ export function RankingsBoard({ room, onViewTeam }: RankingsBoardProps) {
 }
 
 function RankingCard({ entry, onViewTeam }: { entry: RankedTeam; onViewTeam: RankingsBoardProps['onViewTeam'] }) {
-  const { rank, team, participant, score, reasons, xi, source } = entry;
+  const { rank, team, participant, score, reasons, xi, source, valid } = entry;
   return (
     <li className="panel overflow-hidden">
       <div className="h-1" style={{ background: team.primaryColor }} aria-hidden />
@@ -113,11 +113,12 @@ function RankingCard({ entry, onViewTeam }: { entry: RankedTeam; onViewTeam: Ran
               >
                 {source === 'saved' ? 'Owner XI' : 'Auto XI'}
               </span>
+              {!valid && <span className="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-400">No legal XI</span>}
             </p>
           </div>
           <div className="shrink-0 text-right">
             <p className="label-caps">Score</p>
-            <p className="text-2xl font-extrabold tabular-nums text-accent-yellow sm:text-3xl">{score.total.toFixed(1)}</p>
+            <p className={`text-2xl font-extrabold tabular-nums ${valid ? 'text-accent-yellow' : 'text-muted'} sm:text-3xl`}>{score.total.toFixed(1)}</p>
           </div>
         </div>
 

@@ -16,7 +16,7 @@ const squadsKey = (room: AuctionRoom) =>
     .map((p) => `${p.ownerName}:${p.purchases.map((x) => x.playerId).join()}:${(p.playingXI ?? []).join()}`)
     .join('|')}`;
 
-/** Who is ahead right now, from the real IPL stats of the players bought so far. */
+/** Who is ahead right now, from the AI rating of the players bought so far. */
 export const LiveStandings = memo(
   function LiveStandings({ room, myTeamId }: LiveStandingsProps) {
     const rows = liveStandings(room);
@@ -25,7 +25,7 @@ export const LiveStandings = memo(
       <section className="panel p-4" aria-label="Live standings">
         <div className="flex items-baseline justify-between">
           <h3 className="font-bold">Live standings</h3>
-          <span className="text-xs text-muted">Score so far</span>
+          <span className="text-xs text-muted">AI rating so far</span>
         </div>
         <ol className="mt-3 flex flex-col gap-1">
           {rows.map((r) => (
@@ -51,7 +51,7 @@ export const LiveStandings = memo(
           ))}
         </ol>
         <p className="mt-3 text-[11px] leading-relaxed text-muted">
-          From real IPL stats, updated after every sale. The final ranking puts teams with a legal XI first.
+          Rated by AI models trained on real IPL matches, updated after every sale. The final ranking puts teams with a legal XI first.
         </p>
       </section>
     );

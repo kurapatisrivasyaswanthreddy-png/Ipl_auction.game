@@ -3,7 +3,7 @@ import { PLAYERS } from '../data/players';
 import { applyCommand, createEmptyRoom, settleRoom } from '../server/roomOps';
 import { demoRoom } from '../test/helpers';
 import { liveStandings } from './liveStandings';
-import { rankRoom } from './ranking';
+import { rankByModel } from './mlRanking';
 
 const T0 = 1_800_000_000_000;
 const host = { teamId: 'rr' as const, name: 'Srivas' };
@@ -33,12 +33,12 @@ describe('liveStandings', () => {
     expect(second.place).toBe(2);
   });
 
-  it('never drops when a team buys another player', () => {
+  it('never drops while a team fills its XI', () => {
     const room = demoRoom();
     const p = room.participants[0];
     p.purchases = [];
     let last = 0;
-    for (const player of PLAYERS.filter((x) => !x.isOverseas).slice(40, 62)) {
+    for (const player of PLAYERS.filter((x) => !x.isOverseas).slice(40, 51)) {
       p.purchases.push({ playerId: player.id, priceCr: 1 });
       const row = liveStandings(room).find((r) => r.team.id === p.teamId)!;
       expect(row.score).toBeGreaterThanOrEqual(last - 1e-9);
@@ -46,9 +46,8 @@ describe('liveStandings', () => {
     }
   });
 
-  it('ends on the same scores as the final ranking', () => {
+  it('ends on the same ratings as the final ranking', () => {
     const room = demoRoom();
-    const final = rankRoom(room).ranked.map((r) => [r.team.id, r.score.total]);
-    expect(liveStandings(room).map((r) => [r.team.id, r.score])).toEqual(final);
+    expect(liveStandings(room).map((r) => [r.team.id, r.score])).toEqual(rankByModel(room).map((r) => [r.team.id, r.total]));
   });
 });

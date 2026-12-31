@@ -237,8 +237,8 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           </div>
         ) : tab === 'rankings' ? (
           <div className="mt-8">
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Best XI rankings</h1>
-            <p className="mb-6 mt-1 text-sm text-muted">Every team's best XI compared, with the reasons behind each position.</p>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Rankings</h1>
+            <p className="mb-6 mt-1 text-sm text-muted">Every team ranked by its playing XI first, then the rest of its squad.</p>
             {room.live && !finished && (
               <div className="mb-8">
                 <LiveStandings room={room} myTeamId={me?.teamId} />

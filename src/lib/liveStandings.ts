@@ -1,18 +1,15 @@
 import { getTeam } from '../data/teams';
-import type { AuctionRoom, TeamParticipant } from '../types/auction';
-import type { SquadPlayer } from '../types/player';
+import type { AuctionRoom } from '../types/auction';
 import type { Team } from '../types/team';
-import { resolveXI } from './ranking';
-import { buildSquad } from './squad';
-import { scoreXI, validateXI, XI_RULES } from './xi';
+import { rateTeam } from './mlRanking';
 
 export interface Standing {
-  /** Teams on the same score share a place. */
+  /** Teams on the same rating share a place. */
   place: number;
   team: Team;
   ownerName: string;
   players: number;
-  /** Same formula as the final ranking; players not bought yet count as nothing. */
+  /** Same AI rating as the final ranking; places not filled yet count as zero. */
   score: number;
   /** Already has enough for a legal XI. */
   legal: boolean;
@@ -20,26 +17,19 @@ export interface Standing {
   gain?: number;
 }
 
-/** The team's best XI so far: everyone it has until there are 11, then the same XI the final ranking uses. */
-const bestSoFar = (participant: TeamParticipant, squad: SquadPlayer[]) =>
-  squad.length < XI_RULES.size ? squad : resolveXI(participant)!.xi;
-
-/** Every owned team by score, updated by each sale. Works from the very first player. */
+/** Every owned team by AI rating, updated by each sale. Works from the very first player. */
 export function liveStandings(room: AuctionRoom): Standing[] {
   const lastSale = [...(room.auctionLog ?? [])].reverse().find((l) => l.soldTo);
 
   const rows = room.participants
     .filter((p) => p.ownerName || p.purchases.length)
     .map((participant) => {
-      const squad = buildSquad(participant);
-      const xi = bestSoFar(participant, squad);
-      const score = scoreXI(xi).total;
+      const { total: score, valid: legal } = rateTeam(participant);
       let gain: number | undefined;
-      if (lastSale?.soldTo === participant.teamId && squad.some((p) => p.id === lastSale.playerId)) {
-        const before = { ...participant, purchases: participant.purchases.filter((p) => p.playerId !== lastSale.playerId) };
-        gain = score - scoreXI(bestSoFar(before, buildSquad(before))).total;
+      if (lastSale?.soldTo === participant.teamId && participant.purchases.some((p) => p.playerId === lastSale.playerId)) {
+        gain = score - rateTeam({ ...participant, purchases: participant.purchases.filter((p) => p.playerId !== lastSale.playerId) }).total;
       }
-      return { team: getTeam(participant.teamId), ownerName: participant.ownerName, players: squad.length, score, legal: validateXI(xi).valid, gain };
+      return { team: getTeam(participant.teamId), ownerName: participant.ownerName, players: participant.purchases.length, score, legal, gain };
     })
     .sort((a, b) => b.score - a.score || b.players - a.players);
 

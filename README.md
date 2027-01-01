@@ -15,7 +15,7 @@ An interactive IPL mega-auction web application featuring a 312-player pool buil
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (19 test suites, 204 unit tests)
+- **Testing**: Vitest (20 test suites, 207 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -34,7 +34,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (204 tests across 19 files)
+# Run unit tests (207 tests across 20 files)
 npm test
 
 # Production build
@@ -60,7 +60,7 @@ The same app and rooms API also run on Vercel (`vercel.json`, `vercel/rooms.ts`,
 2. In the project, open **Storage**, add **Upstash for Redis** in the **Mumbai (ap-south-1)** region and connect it. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 3. Redeploy once.
 
-Rooms are not shared between the Netlify and Vercel sites. On Vercel, a room is removed 60 days after its last change.
+Until a database is connected, the Vercel site passes room requests on to the Netlify site (`src/server/roomsProxy.ts`), so both share the same rooms. Once it is connected, the two sites keep separate rooms. In the Vercel database, a room is removed 60 days after its last change.
 
 ## Player Data
 

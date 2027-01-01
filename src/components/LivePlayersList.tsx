@@ -84,6 +84,7 @@ export const LivePlayersList = memo(function LivePlayersList({ room }: { room: A
             {p.isOverseas && <OverseasBadge />}
           </span>
           <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${ROLE_STYLE[p.role]}`}>{p.role}</span>
+          {p.past && <span className="ml-1.5 text-[10px] text-muted">Last IPL {p.stats?.last.year}</span>}
         </span>
         {right}
       </li>

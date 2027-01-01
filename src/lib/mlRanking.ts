@@ -1,5 +1,5 @@
 import data from '../data/generated/ml-impact.json';
-import { PLAYERS } from '../data/players';
+import { ACTIVE_PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
 import type { AuctionRoom, TeamParticipant } from '../types/auction';
 import type { SquadPlayer } from '../types/player';
@@ -42,8 +42,8 @@ type Fringe = Pick<Impact, 'bat' | 'bowl'>;
 function fringe(table: Map<string, Impact>): Fringe {
   const quarter = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 4)];
   return {
-    bat: quarter(PLAYERS.filter((p) => p.role === 'BAT' || p.role === 'WK').map((p) => table.get(p.id)!.bat)),
-    bowl: quarter(PLAYERS.filter((p) => p.role === 'BOWL' || p.role === 'AR').map((p) => table.get(p.id)!.bowl)),
+    bat: quarter(ACTIVE_PLAYERS.filter((p) => p.role === 'BAT' || p.role === 'WK').map((p) => table.get(p.id)!.bat)),
+    bowl: quarter(ACTIVE_PLAYERS.filter((p) => p.role === 'BOWL' || p.role === 'AR').map((p) => table.get(p.id)!.bowl)),
   };
 }
 const averagedFringe = fringe(averaged);

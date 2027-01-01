@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { getFranchiseRecord } from './franchises';
 import { MOCK_ROOMS } from './mockAuction';
-import { getPlayer, PLAYER_DATA_META, PLAYERS } from './players';
+import { ACTIVE_PLAYERS, getPlayer, PLAYER_DATA_META, PLAYERS } from './players';
 import { TEAMS } from './teams';
 
 describe('player pool (Cricsheet-generated)', () => {
-  it('has the active-player pool with unique ids', () => {
-    expect(PLAYERS.length).toBeGreaterThanOrEqual(300);
+  it('has everyone who has played in the IPL, with unique ids and names', () => {
+    expect(PLAYERS).toHaveLength(809);
+    expect(ACTIVE_PLAYERS).toHaveLength(312);
+    expect(new Set(PLAYERS.map((p) => p.cricsheetId)).size).toBe(PLAYERS.length);
+    expect(new Set(PLAYERS.map((p) => p.name)).size).toBe(PLAYERS.length);
     expect(new Set(PLAYERS.map((p) => p.id)).size).toBe(PLAYERS.length);
   });
 
-  it('only includes players active in the configured window', () => {
+  it('marks as past exactly the players outside the last three seasons', () => {
     const from = PLAYER_DATA_META.activeFrom;
     expect(from).toBe(PLAYER_DATA_META.seasons[1] - 2);
-    for (const p of PLAYERS) expect(p.stats!.last.year, p.name).toBeGreaterThanOrEqual(from);
+    for (const p of PLAYERS) expect(!p.past, p.name).toBe(p.stats!.last.year >= from);
   });
 
   it('every player has a valid role, ratings in 0–100 and stats', () => {
@@ -39,6 +42,10 @@ describe('player pool (Cricsheet-generated)', () => {
     expect(kohli.stats!.career.runs).toBeGreaterThan(8000);
     expect(getPlayer('jasprit-bumrah')!.bowling).toBeGreaterThan(80);
     expect(getPlayer('jos-buttler')!.isOverseas).toBe(true);
+    const gayle = getPlayer('chris-gayle')!;
+    expect(gayle).toMatchObject({ past: true, role: 'BAT', country: 'West Indies' });
+    expect(gayle.stats!.career).toMatchObject({ runs: 4965, hs: 175, hundreds: 6 });
+    expect(getPlayer('lasith-malinga')!.stats!.career.wkts).toBe(170);
   });
 });
 

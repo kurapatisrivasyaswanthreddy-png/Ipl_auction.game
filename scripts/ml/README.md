@@ -17,6 +17,10 @@ since 2018, players outside a team's eleven most used faced or bowled about 15% 
     python season_test.py                                                # effect of playing time
     python match_models.py                                               # match-winner test
     python export.py ../../src/data/generated/players.json ../../src/data/generated/ml-impact.json
+    python past_players.py <same folder> <player_meta.csv> ../../src/data/generated
+
+The last step adds everyone outside the current pool. They have no next season to predict, so they get
+the models' average prediction over the seasons they played.
 
 Every test season is predicted only from earlier seasons.
 

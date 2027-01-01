@@ -43,6 +43,8 @@ export interface Player {
   batting: number;
   /** Bowling skill, 0–100, derived from recency-weighted IPL stats. */
   bowling: number;
+  /** Hasn't played in the last three IPL seasons; rated on his whole IPL career. */
+  past?: boolean;
   /** Real IPL numbers (absent for hand-made players). */
   stats?: PlayerStats;
   cricsheetId?: string;

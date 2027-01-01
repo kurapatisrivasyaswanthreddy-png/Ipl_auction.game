@@ -2,11 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { getPlayer, PLAYERS } from '../data/players';
 import { TEAMS } from '../data/teams';
 import type { AuctionRoom } from '../types/auction';
-import { basePrice, bidIncrement, seedFromString, simulateAuction, type SimulationConfig } from './auctionSim';
+import { basePrice, bidIncrement, pickPool, seedFromString, simulateAuction, type SimulationConfig } from './auctionSim';
 import { rankRoom } from './ranking';
 
 const cfg = (seed: number): SimulationConfig => ({ seed, purseCr: 120, minSquadSize: 18, maxSquadSize: 25, maxOverseas: 8 });
 const teamIds = TEAMS.map((t) => t.id);
+
+describe('shorter pools', () => {
+  it('keeps enough home players and keepers to complete every squad', () => {
+    for (const size of [80, 160, 312]) {
+      const pool = pickPool(PLAYERS, size);
+      expect(new Set(pool).size).toBe(size);
+      expect(pool.filter((p) => p.isOverseas).length).toBeLessThanOrEqual(size * 0.45 + 1);
+      expect(pool.filter((p) => p.role === 'WK').length).toBeGreaterThanOrEqual(size * 0.14);
+    }
+    expect(pickPool(PLAYERS, PLAYERS.length)).toHaveLength(PLAYERS.length);
+  });
+});
 
 describe('pricing helpers', () => {
   it('uses IPL-style increments', () => {

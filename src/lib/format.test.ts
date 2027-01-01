@@ -36,3 +36,11 @@ describe('stat lines', () => {
     expect(headlineStat(sp('BOWL'), 'bowl')).toBe('');
   });
 });
+
+describe('past players', () => {
+  it('show their whole IPL career, not their last season', () => {
+    expect(statLine(getPlayer('chris-gayle')!)).toMatch(/^IPL 141 matches: 4965 runs, SR 1\d\d/);
+    expect(statLine(getPlayer('virat-kohli')!)).toMatch(/^2026: /);
+    expect(headlineStat(getPlayer('lasith-malinga')!, 'bowl')).toMatch(/170 wkts.* in his IPL career/);
+  });
+});

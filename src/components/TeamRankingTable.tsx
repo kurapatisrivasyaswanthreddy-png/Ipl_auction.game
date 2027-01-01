@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useMemo } from 'react';
-import { formatCr } from '../lib/format';
+import { formatCr, statLine } from '../lib/format';
 import { BENCH_SHARE, impactOf, ML_META, rankByModel, type MlTeam } from '../lib/mlRanking';
 import { getTeamStats } from '../lib/squad';
 import { isBowlingOption, validateXI, XI_RULES } from '../lib/xi';
@@ -59,12 +59,12 @@ export function TeamRankingTable({ room, onViewTeam }: TeamRankingTableProps) {
         <div className="mt-2 grid gap-2 leading-relaxed">
           <p>
             The models learned from {ML_META.matches.toLocaleString('en-IN')} real IPL matches how a player's record turns into runs added the next season. A wicket is worth six runs. The best
-            seven batters and five bowlers count, and the rating is the average of all {ML_META.models.length} models: {ML_META.models.map((m) => m.name.toLowerCase()).join(', ')}.
+            seven batters and five bowlers count, scaled by how often each player should play, and the rating is the average of all {ML_META.models.length} models: {ML_META.models.map((m) => m.name.toLowerCase()).join(', ')}.
           </p>
           <p>The bench share comes from real IPL seasons, where players outside a team's main 11 did about {100 - xiPercent}% of the batting and bowling.</p>
           <p>
             Tested on IPL {from}–{to}, seasons the models had not seen, where 1 is a perfect order and 0 is a guess: bowlers {ML_META.average.bowling} (the old rating got {ML_META.rating.bowling}),
-            batters {ML_META.average.batting} (old rating {ML_META.rating.batting}). Treat teams within a run or two as level. The models can't predict who wins a match.
+            batters {ML_META.average.batting} (old rating {ML_META.rating.batting}), playing time {ML_META.playingTime}. Treat teams within a run or two as level. The models can't predict who wins a match.
           </p>
         </div>
       </details>
@@ -146,14 +146,19 @@ function PlayerList({ title, players }: { title: string; players: SquadPlayer[] 
   return (
     <div className="mt-4">
       <h3 className="label-caps">{title}</h3>
-      <ul className="mt-2 grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
+      <ul className="mt-2 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
         {players.map((p) => {
           const i = impactOf(p.id);
           return (
             <li key={p.id} className="flex items-center gap-2 text-sm">
-              <span className="truncate font-semibold">{p.name}</span>
-              {p.isOverseas && <OverseasBadge />}
-              <span className="ml-auto shrink-0 text-right text-xs tabular-nums text-muted">
+              <span className="min-w-0">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold">{p.name}</span>
+                  {p.isOverseas && <OverseasBadge />}
+                </span>
+                <span className="block truncate text-[11px] tabular-nums text-muted">{statLine(p) ?? 'No IPL stats'}</span>
+              </span>
+              <span className="ml-auto shrink-0 text-right text-xs leading-snug tabular-nums text-muted">
                 <span title="Predicted runs per match with the bat, against an average IPL player">
                   bat <span className={tone(i.bat)}>{signed(i.bat)}</span>
                 </span>
@@ -163,6 +168,9 @@ function PlayerList({ title, players }: { title: string; players: SquadPlayer[] 
                     · bowl <span className={tone(i.bowl)}>{signed(i.bowl)}</span>
                   </span>
                 )}
+                <span className={`block text-[11px] ${i.play < 0.4 ? 'text-accent-yellow' : ''}`} title="Share of matches the models expect this player to play next season">
+                  plays {Math.round(i.play * 100)}%
+                </span>
               </span>
               <span className="w-[4.5rem] shrink-0 text-right font-bold tabular-nums text-accent-green">{formatCr(p.priceCr)}</span>
             </li>

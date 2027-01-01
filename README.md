@@ -15,7 +15,7 @@ An interactive IPL mega-auction web application featuring a 312-player pool buil
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (18 test suites, 200 unit tests)
+- **Testing**: Vitest (19 test suites, 204 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -34,7 +34,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (200 tests across 18 files)
+# Run unit tests (204 tests across 19 files)
 npm test
 
 # Production build
@@ -51,6 +51,16 @@ On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serve
 npm run dev:netlify   # App + rooms API locally at http://localhost:8888
 npm run build:netlify && netlify deploy --prod --dir dist --functions netlify/functions --no-build --site auction-arena-ipl
 ```
+
+## Multiplayer (Vercel)
+
+The same app and rooms API also run on Vercel (`vercel.json`, `vercel/rooms.ts`, `scripts/build-vercel.mjs`), with the API in Mumbai (`bom1`) and rooms in Upstash Redis (`src/server/redisStore.ts`).
+
+1. Import this repository in Vercel. The build settings come from `vercel.json`.
+2. In the project, open **Storage**, add **Upstash for Redis** in the **Mumbai (ap-south-1)** region and connect it. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+3. Redeploy once.
+
+Rooms are not shared between the Netlify and Vercel sites. On Vercel, a room is removed 60 days after its last change.
 
 ## Player Data
 

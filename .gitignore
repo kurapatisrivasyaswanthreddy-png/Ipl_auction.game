@@ -10,8 +10,9 @@ dist-artifact
 .DS_Store
 Thumbs.db
 
-# Local Netlify folder
+# Local Netlify and Vercel folders
 .netlify
+.vercel
 
 # ML training cache
 scripts/ml/*.pkl

@@ -7,7 +7,7 @@ import type { AuctionMode, AuctionRoom } from '../types/auction';
 import { nextAiBid, withAiBids } from './aiBidder';
 import { bidStatus } from './liveAuction';
 import { isAiOwner, isJoinable } from './owners';
-import { RETAINED_COST_CR, RETAINED_COUNT, retainedPurchases } from './retained';
+import { CURRENT_PLAYERS, RETAINED_COST_CR, RETAINED_COUNT, retainedPurchases } from './retained';
 import { applyCommand, createEmptyRoom, settleRoom, type RoomCommand } from './roomOps';
 
 const T0 = 1_800_000_000_000;
@@ -145,7 +145,8 @@ describe('mini auction', () => {
     const kept = new Set(playing.flatMap((p) => p.purchases.map((x) => x.playerId)));
     const lots = [cur(room).playerId, ...room.live!.queue.map((q) => q.playerId)];
     expect(lots.some((id) => kept.has(id))).toBe(false);
-    expect(lots).toHaveLength(PLAYERS.length - kept.size);
+    expect(lots.every((id) => CURRENT_PLAYERS.some((p) => p.id === id))).toBe(true); // nobody retired
+    expect(lots).toHaveLength(CURRENT_PLAYERS.length - kept.size);
     expect(bidStatus(room, 'rr', cur(room).startsAt).ok).toBe(true);
   });
 

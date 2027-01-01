@@ -12,7 +12,7 @@ import { buildSquad, getTeamStats } from '../lib/squad';
 import { bidStatus, DEFAULT_TIMER_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
 import { withAiBids } from '../server/aiBidder';
 import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
-import { RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
+import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
 import { controlAuction, passPlayer, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
 import type { AuctionMode, AuctionRoom } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
@@ -451,7 +451,13 @@ function Lobby({
   const aiOptions = [...new Set([0, 3, 5, free].filter((n) => n <= free))].sort((a, b) => a - b);
   if (!aiOptions.includes(aiTeams)) aiOptions.push(aiTeams);
   aiOptions.sort((a, b) => a - b);
-  const perTeam = Math.floor(poolSize / Math.max(1, joined.length + aiTeams)) + (mode === 'mini' ? RETAINED_COUNT : 0);
+  // A mini auction uses only the latest season's players, minus those the teams kept.
+  const available = mode === 'mini' ? CURRENT_PLAYERS.length - RETAINED_COUNT * (joined.length + aiTeams) : Infinity;
+  const pools = POOL_OPTIONS.filter((o) => o.id !== 'standard' || o.size < available).map((o) =>
+    o.size > available ? { ...o, hint: `All ${available} IPL ${RETAINED_SEASON} players left` } : o,
+  );
+  const poolPicked = pools.find((o) => o.size === poolSize) ?? pools[pools.length - 1];
+  const perTeam = Math.floor(Math.min(available, poolPicked.size) / Math.max(1, joined.length + aiTeams)) + (mode === 'mini' ? RETAINED_COUNT : 0);
   const choice = (on: boolean) => `rounded-xl border px-3 py-2.5 text-left ${on ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`;
 
   return (
@@ -524,13 +530,13 @@ function Lobby({
             <fieldset>
               <legend className="label-caps">Player pool</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {POOL_OPTIONS.map((o) => (
+                {pools.map((o) => (
                   <button
                     key={o.id}
                     type="button"
-                    aria-pressed={poolSize === o.size}
+                    aria-pressed={poolPicked.id === o.id}
                     onClick={() => setPoolSize(o.size)}
-                    className={`rounded-xl border px-3 py-2.5 text-left ${poolSize === o.size ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`}
+                    className={`rounded-xl border px-3 py-2.5 text-left ${poolPicked.id === o.id ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`}
                   >
                     <span className="block text-sm font-bold">{o.label}</span>
                     <span className="block text-xs text-muted">{o.hint}</span>
@@ -548,7 +554,7 @@ function Lobby({
               type="button"
               className="btn-primary h-14 text-lg"
               disabled={busy !== null}
-              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize, mode, aiTeams }))}
+              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, aiTeams }))}
             >
               {busy === 'start' ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />} Start auction
             </button>

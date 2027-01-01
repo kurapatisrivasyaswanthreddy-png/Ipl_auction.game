@@ -78,7 +78,11 @@ export function aiLimit(room: AuctionRoom, team: TeamParticipant, player: Player
   // Every AI owner spends a little differently, and has moods.
   const appetite = 0.9 + 0.35 * chance(`${room.code}:${team.teamId}`);
   const mood = 0.75 + 0.5 * chance(`${room.code}:${cur.lot}:${team.teamId}`);
-  let value = fairValue(player) * need * appetite * mood;
+  // Money left over at the end is worth nothing: spend more freely when ahead of budget.
+  const startPurse = room.purseCr - squad.reduce((sum, p) => sum + (p.retained ? p.priceCr : 0), 0);
+  const poolLeft = (live.queue.length + 1) / live.poolSize;
+  const spare = Math.min(6, Math.max(1, stats.remainingPurseCr / (startPurse * poolLeft)));
+  let value = fairValue(player) * need * appetite * mood * spare;
 
   // Falling behind the pool: take solid players at the base price.
   const lotsLeft = live.queue.length + 1;

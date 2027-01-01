@@ -15,7 +15,7 @@ import type { AuctionMode, AuctionRoom, LiveAuction, TeamParticipant } from '../
 import type { TeamId } from '../types/team';
 import { finishAiBids, nextAiBid, nextPrice, runAiBids } from './aiBidder';
 import { aiOwnerName, humanTeams, isAiOwner } from './owners';
-import { RETAINED_COUNT, retainedPurchases } from './retained';
+import { CURRENT_PLAYERS, RETAINED_COUNT, retainedPurchases } from './retained';
 
 export const TIMER_OPTIONS = [5, 10, 15, 20, 30] as const;
 export const DEFAULT_TIMER_SEC = 15;
@@ -62,7 +62,7 @@ export function startLive(room: AuctionRoom, settings: StartSettings, now: numbe
   room.trades = [];
 
   const kept = new Set(room.participants.flatMap((p) => p.purchases.map((x) => x.playerId)));
-  const pool = PLAYERS.filter((p) => !kept.has(p.id)).sort((a, b) => impact(b) - impact(a)).slice(0, poolSize);
+  const pool = (mode === 'mini' ? CURRENT_PLAYERS : PLAYERS).filter((p) => !kept.has(p.id)).sort((a, b) => impact(b) - impact(a)).slice(0, poolSize);
   room.live = {
     state: 'running',
     mode,

@@ -51,7 +51,9 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
         Join {room.name}
       </h2>
       <p className="mt-1 text-sm text-muted">
-        {open.length
+        {room.locked
+          ? 'The host has locked this room, so nobody new can join. Already in? Enter the same name to take your team back. Otherwise, just watch.'
+          : open.length
           ? `Enter your name and pick ${open.length === 1 ? 'the last open franchise' : `one of the ${open.length} open franchises`}. Rejoining? Use the same name as before.`
           : 'Every franchise is taken. If one is yours, enter the same name to take it back. Otherwise, just watch.'}
       </p>
@@ -105,7 +107,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">{team.shortName}</span>
                     <span className={`block truncate text-[11px] ${free ? 'text-accent-green' : 'text-muted'}`}>
-                      {!p.ownerName ? (free ? 'Open' : 'Not playing') : mine ? `Rejoin · ${p.ownerName}` : free ? `Open · ${p.ownerName}` : p.ownerName}
+                      {!p.ownerName ? (free ? 'Open' : room.locked ? 'Locked' : 'Not playing') : mine ? `Rejoin · ${p.ownerName}` : free ? `Open · ${p.ownerName}` : p.ownerName}
                     </span>
                   </span>
                 </button>

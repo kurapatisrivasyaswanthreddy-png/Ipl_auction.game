@@ -12,11 +12,13 @@ export const isClaimable = (ownerName: string) => !ownerName || isAiOwner(ownerN
 export const humanTeams = (room: AuctionRoom) => room.participants.filter((p) => !isClaimable(p.ownerName));
 
 /**
- * Whether a new player may take this team now. Once a mini auction has started,
+ * Whether a new player may take this team now: never in a locked room. Once a mini auction has started,
  * teams that began without retained players stay out of it.
  */
 export function isJoinable(room: AuctionRoom, p: TeamParticipant): boolean {
-  if (!isClaimable(p.ownerName)) return false;
+  if (room.locked || !isClaimable(p.ownerName)) return false;
   const miniRunning = room.live?.mode === 'mini' && room.live.state !== 'ended';
   return !miniRunning || isAiOwner(p.ownerName);
 }
+
+export const wasRemoved = (room: AuctionRoom, name: string) => !!room.removed?.includes(name.trim().toLowerCase());

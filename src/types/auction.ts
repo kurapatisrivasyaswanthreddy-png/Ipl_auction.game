@@ -96,6 +96,17 @@ export interface LiveAuction {
   endedAt?: number;
 }
 
+/** A chat message or emoji reaction, shown to everyone in the room. */
+export interface ChatMessage {
+  /** Counts up within the room, so each screen knows which messages are new. */
+  id: number;
+  teamId: TeamId;
+  name: string;
+  text: string;
+  /** Server time (ms). */
+  at: number;
+}
+
 export interface AuctionRoom {
   code: string;
   name: string;
@@ -106,8 +117,16 @@ export interface AuctionRoom {
   maxOverseas: number;
   participants: TeamParticipant[];
   trades?: Trade[];
+  /** Latest chat messages, oldest first. */
+  messages?: ChatMessage[];
+  /** Keeps ids counting up after a removed player's messages are deleted. */
+  lastMessageId?: number;
   /** Franchise of the player who created the room (runs the live auction). */
   hostTeamId?: TeamId;
+  /** No new players may join; anyone already in can still rejoin. */
+  locked?: boolean;
+  /** Names the host removed, in lower case: they can't join again. */
+  removed?: string[];
   /** Present once a live auction has been started in this room. */
   live?: LiveAuction;
   /** Server clock at response time (transport only, never stored). */

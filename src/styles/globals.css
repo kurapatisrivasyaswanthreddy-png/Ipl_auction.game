@@ -72,3 +72,30 @@
     display: none;
   }
 }
+
+/* A reaction drifting up the screen. */
+@keyframes float-up {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    transform: translateY(-4vh) scale(1);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-46vh) scale(1);
+    opacity: 0;
+  }
+}
+.float-up {
+  animation: float-up 2.8s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-up {
+    animation: none;
+  }
+}

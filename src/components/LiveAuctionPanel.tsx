@@ -19,6 +19,8 @@ import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
 import { RankingsBoard } from './RankingsBoard';
+import { ReactionBar } from './RoomChat';
+import { ShareResult } from './ShareResult';
 import { TeamLogo } from './TeamLogo';
 
 interface LiveAuctionPanelProps {
@@ -165,7 +167,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   }
 
   if (!live) return <Lobby room={room} me={me} isHost={isHost} busy={busy} error={error} run={run} />;
-  if (live.state === 'ended') return <Results room={room} onOpenTab={onOpenTab} onViewTeam={onViewTeam} />;
+  if (live.state === 'ended') return <Results room={room} me={me} onOpenTab={onOpenTab} onViewTeam={onViewTeam} />;
 
   const now = serverNow();
   const cur = view.live!.current;
@@ -301,6 +303,8 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
             )}
           </section>
         )}
+
+        {me && <ReactionBar room={room} me={me} onRoomChange={onRoomChange} />}
 
         {/* Host controls */}
         {isHost && (
@@ -612,7 +616,7 @@ function Lobby({
   );
 }
 
-function Results({ room, onOpenTab, onViewTeam }: { room: AuctionRoom; onOpenTab: LiveAuctionPanelProps['onOpenTab']; onViewTeam: (id: string) => void }) {
+function Results({ room, me, onOpenTab, onViewTeam }: { room: AuctionRoom; me: RoomIdentity | null; onOpenTab: LiveAuctionPanelProps['onOpenTab']; onViewTeam: (id: string) => void }) {
   const ranked = useMemo(() => rankByModel(room).filter((r) => r.rank !== null), [room]);
   const log = room.auctionLog ?? [];
   const sold = log.filter((l) => l.soldTo);
@@ -658,6 +662,7 @@ function Results({ room, onOpenTab, onViewTeam }: { room: AuctionRoom; onOpenTab
         )}
 
         <div className="mt-5 flex flex-wrap gap-2">
+          <ShareResult room={room} myTeamId={me?.teamId} />
           <button type="button" className="btn-secondary" onClick={() => onOpenTab('trades')}>
             Trade players
           </button>

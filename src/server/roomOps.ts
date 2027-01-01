@@ -6,13 +6,13 @@
 import { MOCK_ROOMS } from '../data/mockAuction';
 import { PLAYERS } from '../data/players';
 import { TEAMS } from '../data/teams';
-import { seedFromString, simulateAuction } from '../lib/auctionSim';
+import { pickPool, seedFromString, simulateAuction } from '../lib/auctionSim';
 import { buildSquad } from '../lib/squad';
 import { applyTrade, validateTrade, type TradeDraft } from '../lib/trade';
 import { validateXI } from '../lib/xi';
 import { LiveRuleError, passLot, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
 import { AI_SUFFIX, aiOwnerName, isClaimable, isJoinable } from './owners';
-import type { AuctionMode, AuctionRoom, Trade } from '../types/auction';
+import type { AuctionMode, AuctionRoom, PlayerPool, Trade } from '../types/auction';
 import type { TeamId } from '../types/team';
 
 export { AI_SUFFIX, isClaimable };
@@ -38,7 +38,7 @@ export interface Actor {
 
 export type RoomCommand =
   | { type: 'join'; teamId: TeamId; name: string }
-  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; aiTeams?: number }
+  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; players?: PlayerPool; aiTeams?: number }
   | { type: 'pauseAuction'; actor: Actor }
   | { type: 'resumeAuction'; actor: Actor }
   | { type: 'stopAuction'; actor: Actor }
@@ -114,12 +114,15 @@ export function createEmptyRoom(input: CreateRoomInput, code: string, now = new 
   };
 }
 
+/** Enough for ten full squads; the other 500 would only go unsold. */
+const MOCK_POOL_SIZE = 312;
+
 /** A room whose squads were filled by a full AI auction over the pool. */
 export function createSimulatedRoom(code: string, now = new Date()): AuctionRoom {
   const config = { seed: seedFromString(code), purseCr: 120, minSquadSize: 18, maxSquadSize: 25, maxOverseas: 8 };
   const { purchases, lots } = simulateAuction(
     TEAMS.map((t) => t.id),
-    PLAYERS,
+    pickPool(PLAYERS, MOCK_POOL_SIZE),
     config,
   );
   return {
@@ -223,7 +226,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
   switch (cmd.type) {
     case 'startAuction':
       requireHost(next, cmd.actor);
-      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize, mode: cmd.mode, aiTeams: cmd.aiTeams }, t));
+      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize, mode: cmd.mode, players: cmd.players, aiTeams: cmd.aiTeams }, t));
       break;
     case 'pauseAuction':
       requireHost(next, cmd.actor);

@@ -90,6 +90,35 @@ interface TeamState {
   purchases: Purchase[];
 }
 
+/** At most this share of a shortened pool is from overseas: a playing XI takes only four. */
+const POOL_OVERSEAS_SHARE = 0.45;
+/** At least this share keeps wicket, so every team can find one. */
+const POOL_KEEPER_SHARE = 0.14;
+
+/** The best `size` players who can still fill every squad: enough home players and keepers. */
+export function pickPool(from: Player[], size: number): Player[] {
+  const sorted = [...from].sort((a, b) => impact(b) - impact(a));
+  if (size >= sorted.length) return sorted;
+  const picked = new Set<Player>();
+  let overseas = 0;
+  const take = (players: Player[], upTo: number) => {
+    for (const p of players) {
+      if (picked.size >= upTo) return;
+      if (picked.has(p) || (p.isOverseas && overseas >= size * POOL_OVERSEAS_SHARE)) continue;
+      picked.add(p);
+      if (p.isOverseas) overseas++;
+    }
+  };
+  // Half the overseas places at most go to keepers, so the other stars still fit.
+  const keepers = sorted.filter((p) => p.role === 'WK');
+  take(keepers.filter((p) => !p.isOverseas), Math.ceil((size * POOL_KEEPER_SHARE) / 2));
+  take(keepers, Math.ceil(size * POOL_KEEPER_SHARE));
+  take(sorted, size);
+  // Not enough home players: fill up with whoever is left.
+  for (const p of sorted) if (picked.size < size) picked.add(p);
+  return sorted.filter((p) => picked.has(p));
+}
+
 const ROLE_SET_LABEL: Record<PlayerRole, string> = {
   BAT: 'Batters',
   WK: 'Wicketkeepers',

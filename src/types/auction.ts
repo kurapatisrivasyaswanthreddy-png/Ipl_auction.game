@@ -75,6 +75,8 @@ export interface LiveLot {
 }
 
 export type AuctionMode = 'mega' | 'mini';
+/** Mega auctions: everyone since 2008, or only players from the last three seasons. */
+export type PlayerPool = 'all' | 'current';
 
 export interface LiveAuction {
   state: 'running' | 'paused' | 'ended';

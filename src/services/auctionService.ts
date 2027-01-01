@@ -14,7 +14,7 @@ import {
   type TradeAction,
 } from '../server/roomOps';
 import { syncServerClock } from '../lib/serverClock';
-import type { AuctionMode, AuctionRoom } from '../types/auction';
+import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import type { TeamId } from '../types/team';
 
 export type { CreateRoomInput, TradeAction };
@@ -228,6 +228,7 @@ export interface StartOptions {
   timerSec: number;
   poolSize: number;
   mode: AuctionMode;
+  players: PlayerPool;
   /** How many teams without an owner the computer runs. */
   aiTeams: number;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACTIVE_PLAYERS, PLAYERS } from '../data/players';
 import { rankRoom } from '../lib/ranking';
 import type { AuctionRoom } from '../types/auction';
 import { bidStatus, INTERLUDE_MS, lastResultText } from './liveAuction';
@@ -16,7 +17,7 @@ function roomWithTwoPlayers(): AuctionRoom {
 }
 
 function started(timerSec = 10, poolSize = 80): AuctionRoom {
-  return applyCommand(roomWithTwoPlayers(), { type: 'startAuction', actor: host, timerSec, poolSize }, at(0));
+  return applyCommand(roomWithTwoPlayers(), { type: 'startAuction', actor: host, timerSec, poolSize, players: 'current' }, at(0));
 }
 
 const cmd = (room: AuctionRoom, c: RoomCommand, ms: number) => applyCommand(room, c, at(ms));
@@ -43,6 +44,17 @@ describe('starting', () => {
     expect(room.live!.current!.set).toBe('Marquee');
     expect(room.live!.current!.startsAt).toBe(T0 + 1500);
     expect(room.live!.current!.endsAt).toBe(T0 + 1500 + 10_000);
+  });
+
+  it('auctions all-time players unless the host asks for current ones', () => {
+    const lots = (players?: 'all' | 'current') => {
+      const room = cmd(roomWithTwoPlayers(), { type: 'startAuction', actor: host, timerSec: 10, poolSize: PLAYERS.length, players }, 0);
+      return [room.live!.current!.playerId, ...room.live!.queue.map((q) => q.playerId)];
+    };
+    expect(lots()).toHaveLength(PLAYERS.length);
+    expect(lots()).toContain('chris-gayle');
+    expect(lots('current')).toHaveLength(ACTIVE_PLAYERS.length);
+    expect(lots('current')).not.toContain('chris-gayle');
   });
 
   it('rejects a timer that is not offered', () => {

@@ -1,12 +1,12 @@
 # Auction Arena: IPL Auction Game
 
-An interactive IPL mega-auction web application featuring a 312-player pool built from real Cricsheet ball-by-ball data, live multiplayer rooms, AI-simulated mock auctions, player trading, Best-XI builders, and franchise squad rankings.
+An interactive IPL mega-auction web application featuring all 809 players in IPL history, built from real Cricsheet ball-by-ball data, live multiplayer rooms, AI-simulated mock auctions, player trading, Best-XI builders, and franchise squad rankings.
 
 ## Features
 
 - **Live & AI Mock Auctions**: Create or join 6-letter auction rooms, bid in real time against friends and AI teams (`src/server/aiBidder.ts`), pass on players you don't want, and replay AI mock auctions.
 - **Mega or Mini Auction**: Start with empty squads and 120 Cr, or keep ten players per team (our own pick from the latest IPL season, `src/server/retained.ts`) and bid with 40 Cr.
-- **312-Player Cricsheet Pool**: Recency-weighted batting and bowling percentile ratings derived from IPL (2008–2026) and T20I match data.
+- **All 809 IPL Players Since 2008**: 312 current players rated on recent form and 497 past players rated on their IPL career, on one scale. The host picks all-time or current players.
 - **Squad Management & Rules**: Automatic purse tracking, overseas player limits, role balance, and Best-XI selection validation.
 - **Post-Auction Trade Window**: Propose, accept, reject, or withdraw player trades with automatic validation and conflict cancellation.
 - **Franchise Rankings**: Compare built squads and Best-XI lineups on the leaderboard.
@@ -15,7 +15,7 @@ An interactive IPL mega-auction web application featuring a 312-player pool buil
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (20 test suites, 208 unit tests)
+- **Testing**: Vitest (20 test suites, 211 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -34,7 +34,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (208 tests across 20 files)
+# Run unit tests (211 tests across 20 files)
 npm test
 
 # Production build
@@ -64,10 +64,11 @@ Until a database is connected, the Vercel site passes room requests on to the Ne
 
 ## Player Data
 
-The 312-player pool and franchise records come from [Cricsheet](https://cricsheet.org) ball-by-ball data (IPL 2008–2026, ODC-BY 1.0). To refresh after a new season:
+The players and franchise records come from [Cricsheet](https://cricsheet.org) ball-by-ball data (IPL 2008–2026, ODC-BY 1.0). To refresh after a new season:
 
 1. Download `ipl_json.zip` and `t20s_male_json.zip` from `cricsheet.org/downloads` and `people.csv` and `names.csv` from `cricsheet.org/register` into `data-raw/cricsheet/`. Unzip them into `ipl/` and `t20i/`.
-2. Run `npm run data:build` to regenerate `src/data/generated/players.json` and `src/data/generated/franchises.json`.
+2. Run `npm run data:build` to regenerate `src/data/generated/players.json` (current players) and `src/data/generated/franchises.json`.
+3. Retrain the models and add the past players: see `scripts/ml/README.md`. Full names, countries and roles of past players come from the R package [cricketdata](https://github.com/robjhyndman/cricketdata).
 
 Ratings are recency-weighted percentiles. Batting blends strike rate, average, and runs per innings; bowling blends economy, balls per wicket, and wickets per match. Hand-tagged roles, countries, and names live in `scripts/curated-players.json`.
 

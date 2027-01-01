@@ -6,12 +6,12 @@
  *
  * All functions mutate the room passed in; callers pass a copy.
  */
-import { getPlayer, PLAYERS } from '../data/players';
+import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
-import { basePrice, buildLotOrder, createRng, impact, seedFromString } from '../lib/auctionSim';
+import { basePrice, buildLotOrder, createRng, pickPool, seedFromString } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
 import { buildSquad, getTeamStats } from '../lib/squad';
-import type { AuctionMode, AuctionRoom, LiveAuction, TeamParticipant } from '../types/auction';
+import type { AuctionMode, AuctionRoom, LiveAuction, PlayerPool, TeamParticipant } from '../types/auction';
 import type { TeamId } from '../types/team';
 import { finishAiBids, nextAiBid, nextPrice, runAiBids } from './aiBidder';
 import { aiOwnerName, humanTeams, isAiOwner } from './owners';
@@ -40,6 +40,8 @@ export interface StartSettings {
   timerSec: number;
   poolSize: number;
   mode?: AuctionMode;
+  /** Mega auctions only; a mini auction uses the latest season's players. */
+  players?: PlayerPool;
   /** How many teams without an owner the computer should run. */
   aiTeams?: number;
 }
@@ -62,7 +64,8 @@ export function startLive(room: AuctionRoom, settings: StartSettings, now: numbe
   room.trades = [];
 
   const kept = new Set(room.participants.flatMap((p) => p.purchases.map((x) => x.playerId)));
-  const pool = (mode === 'mini' ? CURRENT_PLAYERS : PLAYERS).filter((p) => !kept.has(p.id)).sort((a, b) => impact(b) - impact(a)).slice(0, poolSize);
+  const everyone = mode === 'mini' ? CURRENT_PLAYERS : settings.players === 'current' ? ACTIVE_PLAYERS : PLAYERS;
+  const pool = pickPool(everyone.filter((p) => !kept.has(p.id)), poolSize);
   room.live = {
     state: 'running',
     mode,

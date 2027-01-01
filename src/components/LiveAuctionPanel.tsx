@@ -1,6 +1,6 @@
 import { Bot, Gavel, Loader2, Pause, Play, SkipForward, Square, Timer, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { getPlayer } from '../data/players';
+import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
 import { formatCr, statLine } from '../lib/format';
 import type { RoomIdentity } from '../lib/identity';
@@ -14,7 +14,7 @@ import { withAiBids } from '../server/aiBidder';
 import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
 import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
 import { controlAuction, passPlayer, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
-import type { AuctionMode, AuctionRoom } from '../types/auction';
+import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
@@ -442,6 +442,7 @@ function Lobby({
   const [timerSec, setTimerSec] = useState<number>(DEFAULT_TIMER_SEC);
   const [poolSize, setPoolSize] = useState<number>(POOL_OPTIONS[0].size);
   const [mode, setMode] = useState<AuctionMode>('mega');
+  const [players, setPlayers] = useState<PlayerPool>('all');
   const [aiChoice, setAiChoice] = useState<number | null>(null);
   const joined = room.participants.filter((p) => !isClaimable(p.ownerName));
   const host = room.participants.find((p) => p.teamId === room.hostTeamId);
@@ -452,11 +453,12 @@ function Lobby({
   if (!aiOptions.includes(aiTeams)) aiOptions.push(aiTeams);
   aiOptions.sort((a, b) => a - b);
   // A mini auction uses only the latest season's players, minus those the teams kept.
-  const available = mode === 'mini' ? CURRENT_PLAYERS.length - RETAINED_COUNT * (joined.length + aiTeams) : Infinity;
+  const available = mode === 'mini' ? CURRENT_PLAYERS.length - RETAINED_COUNT * (joined.length + aiTeams) : players === 'current' ? ACTIVE_PLAYERS.length : PLAYERS.length;
   const pools = POOL_OPTIONS.filter((o) => o.id !== 'standard' || o.size < available).map((o) =>
-    o.size > available ? { ...o, hint: `All ${available} IPL ${RETAINED_SEASON} players left` } : o,
+    o.id === 'full' ? { ...o, hint: mode === 'mini' ? `All ${available} IPL ${RETAINED_SEASON} players left` : `All ${available} players` } : o,
   );
   const poolPicked = pools.find((o) => o.size === poolSize) ?? pools[pools.length - 1];
+  const longGame = poolPicked.id === 'full' && available > 400;
   const perTeam = Math.floor(Math.min(available, poolPicked.size) / Math.max(1, joined.length + aiTeams)) + (mode === 'mini' ? RETAINED_COUNT : 0);
   const choice = (on: boolean) => `rounded-xl border px-3 py-2.5 text-left ${on ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`;
 
@@ -527,8 +529,23 @@ function Lobby({
                 ))}
               </div>
             </fieldset>
+            {mode === 'mega' && (
+              <fieldset>
+                <legend className="label-caps">Players</legend>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <button type="button" aria-pressed={players === 'all'} onClick={() => setPlayers('all')} className={choice(players === 'all')}>
+                    <span className="block text-sm font-bold">All-time · {PLAYERS.length}</span>
+                    <span className="block text-xs text-muted">Everyone since 2008, past stars included</span>
+                  </button>
+                  <button type="button" aria-pressed={players === 'current'} onClick={() => setPlayers('current')} className={choice(players === 'current')}>
+                    <span className="block text-sm font-bold">Current · {ACTIVE_PLAYERS.length}</span>
+                    <span className="block text-xs text-muted">Only the last three IPL seasons</span>
+                  </button>
+                </div>
+              </fieldset>
+            )}
             <fieldset>
-              <legend className="label-caps">Player pool</legend>
+              <legend className="label-caps">How many go under the hammer</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {pools.map((o) => (
                   <button
@@ -543,6 +560,7 @@ function Lobby({
                   </button>
                 ))}
               </div>
+              {longGame && <p className="mt-2 text-xs text-accent-yellow">All {available} players take hours. You can stop at any time, and the best players come first in each set.</p>}
               {perTeam < 12 && (
                 <p className="mt-2 text-xs text-accent-yellow">
                   That's only about {perTeam} players per team, and a playing XI needs 11. Pick a bigger pool{aiTeams > 0 ? ' or fewer AI teams' : ''}.
@@ -554,7 +572,7 @@ function Lobby({
               type="button"
               className="btn-primary h-14 text-lg"
               disabled={busy !== null}
-              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, aiTeams }))}
+              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, players, aiTeams }))}
             >
               {busy === 'start' ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />} Start auction
             </button>

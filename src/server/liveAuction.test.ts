@@ -85,7 +85,7 @@ describe('bidding', () => {
 
   it('rejects a bid for a player who is no longer on the block', () => {
     const room = started();
-    expectRuleError(() => cmd(room, { type: 'bid', actor: friend, playerId: 'virat-kohli-nope' }, 2000), /no longer on the block/);
+    expectRuleError(() => cmd(room, { type: 'bid', actor: friend, playerId: 'virat-kohli-nope' }, 2000), /bidding on that player has closed/);
   });
 
   it('never charges more than the price on the button when two teams tap together', () => {
@@ -151,7 +151,7 @@ describe('the clock', () => {
 
   it('a late bid cannot land on the next player', () => {
     const room = bid(started(5), friend, 2000); // deadline 7s
-    expectRuleError(() => cmd(room, { type: 'bid', actor: host, playerId: room.live!.current!.playerId }, 7500), /no longer on the block/);
+    expectRuleError(() => cmd(room, { type: 'bid', actor: host, playerId: room.live!.current!.playerId }, 7500), /bidding on that player has closed/);
   });
 });
 

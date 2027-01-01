@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYERS } from '../data/players';
+import { getPlayer, PLAYERS } from '../data/players';
 import { TEAMS } from '../data/teams';
+import { fairValue } from '../lib/auctionSim';
 import { rateTeam } from '../lib/mlRanking';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import type { AuctionMode, AuctionRoom } from '../types/auction';
-import { nextAiBid, withAiBids } from './aiBidder';
+import { nextAiBid, nextPrice, withAiBids } from './aiBidder';
 import { bidStatus } from './liveAuction';
 import { isAiOwner, isJoinable } from './owners';
 import { CURRENT_PLAYERS, RETAINED_COST_CR, RETAINED_COUNT, retainedPurchases } from './retained';
@@ -91,6 +92,48 @@ describe('AI teams', () => {
         expect(rateTeam(p).valid).toBe(true);
       }
     }
+  });
+
+  /** Plays to the end while the host outbids everyone for stars, up to `most` each, once `from` lots are gone. */
+  function playStars(room: AuctionRoom, from: number, most: number): AuctionRoom {
+    let now = T0;
+    while (room.live!.state === 'running') {
+      const c = cur(room);
+      const plan = nextAiBid(room);
+      const mine = room.participants.find((p) => p.teamId === 'rr')!;
+      if (plan) {
+        now = plan.at;
+        room = settleRoom(room, new Date(now))!;
+      } else if (c.lot > from && mine.purchases.length < 14 && bidStatus(room, 'rr', Math.max(now, c.startsAt + 1)).ok && nextPrice(c) <= most) {
+        now = Math.max(now, c.startsAt) + 1500;
+        room = act(room, { type: 'bid', actor: host, playerId: c.playerId }, now);
+      } else {
+        now = c.endsAt;
+        room = settleRoom(room, new Date(now))!;
+      }
+    }
+    return room;
+  }
+
+  it('gets every AI team a legal XI even when a person buys up players late in a short auction', () => {
+    for (const code of ['EHKQGC', 'GAMEAA', 'GAMEBB', 'GAMECC']) {
+      const room = playStars(start({ code }), 12, 12);
+      for (const p of room.participants.filter((x) => isAiOwner(x.ownerName))) expect(rateTeam(p).valid).toBe(true);
+    }
+  });
+
+  it('keeps prices steady: stars late in the auction still cost real money', () => {
+    for (const code of ['EHKQGC', 'GAMEAA', 'GAMEBB']) {
+      const log = playOut(start({ code })).auctionLog!.filter((l) => l.soldTo);
+      const rate = (lots: typeof log) => lots.reduce((s, l) => s + l.priceCr!, 0) / lots.reduce((s, l) => s + fairValue(getPlayer(l.playerId)!), 0);
+      const half = Math.floor(log.length / 2);
+      expect(rate(log.slice(half))).toBeGreaterThan(0.5 * rate(log.slice(0, half)));
+    }
+  });
+
+  it('buys most of the overseas stars in a short auction', () => {
+    const overseas = playOut(start({ code: 'EHKQGC' })).auctionLog!.filter((l) => getPlayer(l.playerId)!.isOverseas);
+    expect(overseas.filter((l) => l.soldTo).length).toBeGreaterThan(0.7 * overseas.length);
   });
 
   it('lets a friend take over an AI team with its squad mid-auction', () => {

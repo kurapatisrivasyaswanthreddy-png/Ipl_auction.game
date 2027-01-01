@@ -172,7 +172,7 @@ function cannotBuy(room: AuctionRoom, participant: TeamParticipant, amountCr: nu
 
 export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, now: number, expectedCr?: number): void {
   const cur = room.live?.current;
-  if (!cur || cur.playerId !== playerId) throw new LiveRuleError('That player is no longer on the block');
+  if (!cur || cur.playerId !== playerId) throw new LiveRuleError('Too late: bidding on that player has closed');
   dropTiedAiBid(room, teamId, now, expectedCr);
   const status = bidStatus(room, teamId, now);
   if (!status.ok) throw new LiveRuleError(status.reason ?? 'You cannot bid right now');

@@ -91,7 +91,7 @@ interface TeamState {
 }
 
 /** At most this share of a shortened pool is from overseas: a playing XI takes only four. */
-const POOL_OVERSEAS_SHARE = 0.45;
+const POOL_OVERSEAS_SHARE = 0.4;
 /** At least this share keeps wicket, so every team can find one. */
 const POOL_KEEPER_SHARE = 0.14;
 

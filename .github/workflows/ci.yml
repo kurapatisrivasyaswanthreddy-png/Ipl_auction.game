@@ -31,3 +31,6 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Build for Vercel
+        run: npm run build:vercel

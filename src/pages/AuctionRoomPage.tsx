@@ -9,6 +9,9 @@ import { LiveStandings } from '../components/LiveStandings';
 import { PlayingXIBuilder } from '../components/PlayingXIBuilder';
 import { RankingsBoard } from '../components/RankingsBoard';
 import { isRoomTab, RoomTabs, type RoomTab } from '../components/RoomTabs';
+import { RoomChat } from '../components/RoomChat';
+import { RoomPeople } from '../components/RoomPeople';
+import { ShareResult } from '../components/ShareResult';
 import { SquadOverview } from '../components/SquadOverview';
 import { StatusState } from '../components/StatusState';
 import { TeamHeader } from '../components/TeamHeader';
@@ -17,6 +20,7 @@ import { TradeWindow } from '../components/TradeWindow';
 import { getTeam, isTeamId } from '../data/teams';
 import { useAuctionRoom } from '../hooks/useAuctionRoom';
 import { getIdentity, type RoomIdentity } from '../lib/identity';
+import { wasRemoved } from '../server/owners';
 import { isSeedRoom, resetRoom, SHARED_ROOMS } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import type { TeamId } from '../types/team';
@@ -144,7 +148,7 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
         style={{ background: `radial-gradient(ellipse 60% 100% at 15% 0%, ${team.primaryColor}, transparent 70%)` }}
         aria-hidden
       />
-      <div className="container-page relative py-6 sm:py-10">
+      <div className="container-page relative pb-20 pt-6 sm:pt-10">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="text-sm font-semibold text-white/85">{room.name}</p>
           <div className="flex items-center gap-3">
@@ -174,6 +178,12 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted">
             <span className="h-2 w-2 rounded-full" style={{ background: getTeam(me.teamId).primaryColor }} aria-hidden />
             Playing as <span className="font-bold text-white">{getTeam(me.teamId).shortName}</span> · {me.name}
+          </p>
+        )}
+
+        {!me && identity && wasRemoved(room, identity.name) && (
+          <p className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300" role="alert">
+            The host removed you from this room.
           </p>
         )}
 
@@ -211,6 +221,12 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           </div>
         )}
 
+        {SHARED_ROOMS && !seed && me && me.teamId === room.hostTeamId && (
+          <div className="mt-3">
+            <RoomPeople key={room.status} room={room} me={me} onRoomChange={onRoomChange} />
+          </div>
+        )}
+
         <div className="mt-4">
           <RoomTabs tabs={tabs} active={tab} onChange={(t) => setParam('tab', t)} badges={{ trades: incomingForActive }} />
         </div>
@@ -242,6 +258,11 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
             {room.live && !finished && (
               <div className="mb-8">
                 <LiveStandings room={room} myTeamId={me?.teamId} />
+              </div>
+            )}
+            {finished && (
+              <div className="mb-8">
+                <ShareResult room={room} myTeamId={me?.teamId} />
               </div>
             )}
             <RankingsBoard
@@ -287,6 +308,7 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           </>
         )}
       </div>
+      {!seed && <RoomChat room={room} me={me} onRoomChange={onRoomChange} />}
     </div>
   );
 }

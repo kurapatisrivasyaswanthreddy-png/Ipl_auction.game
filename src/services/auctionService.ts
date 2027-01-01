@@ -256,3 +256,18 @@ export function passPlayer(code: string, actor: Actor, playerId: string): Promis
 export function placeBid(code: string, actor: Actor, playerId: string, priceCr: number): Promise<AuctionRoom> {
   return be().command(code, { type: 'bid', actor, playerId, priceCr });
 }
+
+/** Sends a chat message or a single-emoji reaction to everyone in the room. */
+export function sayInRoom(code: string, actor: Actor, text: string): Promise<AuctionRoom> {
+  return be().command(code, { type: 'say', actor, text });
+}
+
+/** Host only: takes a player out of the room. They can't join again under that name. */
+export function removePlayer(code: string, actor: Actor, teamId: TeamId, name: string): Promise<AuctionRoom> {
+  return be().command(code, { type: 'removePlayer', actor, teamId, name });
+}
+
+/** Host only: a locked room lets nobody new in. */
+export function lockRoom(code: string, actor: Actor, locked: boolean): Promise<AuctionRoom> {
+  return be().command(code, { type: 'lockRoom', actor, locked });
+}

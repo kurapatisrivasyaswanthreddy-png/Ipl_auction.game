@@ -1,0 +1,95 @@
+import { ChevronDown, Loader2, Lock, LockOpen, UserX } from 'lucide-react';
+import { useState } from 'react';
+import { getTeam } from '../data/teams';
+import type { RoomIdentity } from '../lib/identity';
+import { humanTeams } from '../server/owners';
+import { lockRoom, removePlayer } from '../services/auctionService';
+import type { AuctionRoom } from '../types/auction';
+import { TeamLogo } from './TeamLogo';
+
+interface RoomPeopleProps {
+  room: AuctionRoom;
+  /** The host. */
+  me: RoomIdentity;
+  onRoomChange: (room: AuctionRoom) => void;
+}
+
+/** Host only: who is in the room, with a way to remove a stranger and to lock the door. */
+export function RoomPeople({ room, me, onRoomChange }: RoomPeopleProps) {
+  const people = humanTeams(room);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(key: string, fn: () => Promise<AuctionRoom>) {
+    setBusy(key);
+    setError(null);
+    try {
+      onRoomChange(await fn());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong');
+    } finally {
+      setBusy(null);
+      setAsking(null);
+    }
+  }
+
+  return (
+    <details className="panel group px-4 sm:px-5" open={room.status === 'lobby' || undefined}>
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          Players in this room <span className="font-semibold text-muted">· {people.length}</span>
+          {room.locked && <Lock size={14} className="text-accent-yellow" aria-label="Locked" />}
+        </span>
+        <ChevronDown size={16} className="text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-3 pb-4">
+        <ul className="flex flex-col divide-y divide-line">
+          {people.map((p) => {
+            const team = getTeam(p.teamId);
+            return (
+              <li key={p.teamId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                <TeamLogo team={team} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  <span className="font-semibold">{p.ownerName}</span> <span className="text-muted">· {team.shortName}</span>
+                </span>
+                {p.teamId === room.hostTeamId ? (
+                  <span className="flex min-h-[44px] items-center text-xs font-semibold text-muted">Host</span>
+                ) : asking === p.teamId ? (
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="btn bg-red-500 px-3 text-white hover:bg-red-400"
+                      disabled={busy !== null}
+                      onClick={() => run(p.teamId, () => removePlayer(room.code, me, p.teamId, p.ownerName))}
+                    >
+                      {busy === p.teamId && <Loader2 size={14} className="animate-spin" />} Yes, remove
+                    </button>
+                    <button type="button" className="btn-ghost" onClick={() => setAsking(null)}>
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" className="btn-ghost text-red-300" aria-label={`Remove ${p.ownerName}`} disabled={busy !== null} onClick={() => setAsking(p.teamId)}>
+                    <UserX size={16} /> Remove
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button type="button" className="btn-secondary" aria-pressed={!!room.locked} disabled={busy !== null} onClick={() => run('lock', () => lockRoom(room.code, me, !room.locked))}>
+            {busy === 'lock' ? <Loader2 size={16} className="animate-spin" /> : room.locked ? <LockOpen size={16} /> : <Lock size={16} />}
+            {room.locked ? 'Unlock room' : 'Lock room'}
+          </button>
+          <p className="text-xs text-muted">
+            {room.locked ? 'Locked: nobody new can join. Players already in can still come back.' : 'Lock the room when all your friends are in, so strangers can\'t join.'}
+          </p>
+        </div>
+        {room.status === 'live' && <p className="text-xs text-muted">If you remove a player now, an AI owner takes over their team.</p>}
+        {error && <p className="text-sm text-red-400">{error}</p>}
+      </div>
+    </details>
+  );
+}

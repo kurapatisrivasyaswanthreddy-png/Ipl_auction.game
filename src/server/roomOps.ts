@@ -7,11 +7,12 @@ import { MOCK_ROOMS } from '../data/mockAuction';
 import { PLAYERS } from '../data/players';
 import { TEAMS } from '../data/teams';
 import { pickPool, seedFromString, simulateAuction } from '../lib/auctionSim';
+import { addMessage, cleanMessage, MAX_MESSAGE_LENGTH, sendingTooFast } from '../lib/chat';
 import { buildSquad } from '../lib/squad';
 import { applyTrade, validateTrade, type TradeDraft } from '../lib/trade';
 import { validateXI } from '../lib/xi';
 import { LiveRuleError, passLot, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
-import { AI_SUFFIX, aiOwnerName, isClaimable, isJoinable } from './owners';
+import { AI_SUFFIX, aiOwnerName, isClaimable, isJoinable, wasRemoved } from './owners';
 import type { AuctionMode, AuctionRoom, PlayerPool, Trade } from '../types/auction';
 import type { TeamId } from '../types/team';
 
@@ -49,6 +50,10 @@ export type RoomCommand =
   | { type: 'saveXI'; actor?: Actor; teamId: TeamId; playerIds: string[] | null }
   | { type: 'proposeTrade'; actor?: Actor; draft: TradeDraft }
   | { type: 'respondTrade'; actor?: Actor; tradeId: string; action: TradeAction }
+  | { type: 'say'; actor: Actor; text: string }
+  /** `name`: who the host saw in that team, in case someone else has it by now. */
+  | { type: 'removePlayer'; actor: Actor; teamId: TeamId; name: string }
+  | { type: 'lockRoom'; actor: Actor; locked: boolean }
   | { type: 'reset' };
 
 export interface CreateRoomInput {
@@ -167,6 +172,28 @@ function requireHost(room: AuctionRoom, actor: Actor | undefined): void {
 }
 
 /**
+ * Takes a player out of the room. Before the auction their team opens up again;
+ * afterwards an AI owner runs it, so its players and any leading bid still count.
+ */
+function removePlayer(room: AuctionRoom, teamId: TeamId, name: string, iso: string): void {
+  const i = room.participants.findIndex((p) => p.teamId === teamId);
+  const p = room.participants[i];
+  if (!p || isClaimable(p.ownerName) || p.ownerName.toLowerCase() !== name.trim().toLowerCase()) throw new RoomError('That player has already left', 409);
+  if (!room.hostTeamId || teamId === room.hostTeamId) throw new RoomError("The host can't be removed");
+  const gone = p.ownerName;
+  p.ownerName = room.status === 'lobby' ? '' : aiOwnerName(i);
+  delete p.playingXI;
+  room.removed = [...new Set([...(room.removed ?? []), gone.toLowerCase()])];
+  room.messages = room.messages?.filter((m) => m.teamId !== teamId || m.name !== gone);
+  for (const t of room.trades ?? []) {
+    if (t.status !== 'pending' || (t.fromTeamId !== teamId && t.toTeamId !== teamId)) continue;
+    t.status = 'cancelled';
+    t.resolvedAt = iso;
+    t.note = `${gone} left the room`;
+  }
+}
+
+/**
  * Shared rooms: XIs and trades may only be changed by the team they belong to.
  * The demo room and browser-only rooms are single-player playgrounds where one
  * person acts for every team, so callers there skip this check.
@@ -254,6 +281,25 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
       live(() => passLot(next, actor.teamId, String(cmd.playerId), t));
       break;
     }
+    case 'lockRoom':
+      requireHost(next, cmd.actor);
+      if (cmd.locked === true) next.locked = true;
+      else delete next.locked;
+      break;
+    case 'removePlayer':
+      requireHost(next, cmd.actor);
+      removePlayer(next, cmd.teamId, String(cmd.name ?? ''), iso);
+      break;
+    case 'say': {
+      const actor = requireMember(next, cmd.actor);
+      const text = cleanMessage(cmd.text);
+      if (!text) throw new RoomError('Type a message first');
+      if (text.length > MAX_MESSAGE_LENGTH) throw new RoomError(`Keep messages to ${MAX_MESSAGE_LENGTH} characters`);
+      if (sendingTooFast(next, actor.teamId, t)) throw new RoomError('Slow down a little', 429);
+      // The name as the room knows it, not as the sender typed it.
+      addMessage(next, actor.teamId, next.participants.find((p) => p.teamId === actor.teamId)!.ownerName, text, t);
+      break;
+    }
     case 'join': {
       const name = cleanName(cmd.name, 'your name');
       const p = next.participants.find((x) => x.teamId === cmd.teamId);
@@ -263,6 +309,8 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
         const short = TEAMS.find((t) => t.id === cmd.teamId)?.shortName ?? cmd.teamId;
         throw new RoomError(`${short} is already taken by ${p.ownerName}. Pick another franchise.`, 409);
       }
+      if (!sameName && wasRemoved(next, name)) throw new RoomError('The host removed you from this room', 403);
+      if (!sameName && next.locked) throw new RoomError('The host has locked this room', 403);
       if (!sameName && !isJoinable(next, p)) throw new RoomError('This mini auction started without that team. Take over an AI team instead.', 409);
       p.ownerName = name;
       break;

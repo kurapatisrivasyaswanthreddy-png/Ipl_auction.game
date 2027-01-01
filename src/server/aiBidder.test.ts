@@ -57,6 +57,23 @@ describe('AI teams', () => {
     expect(cur(act(settled, bid, plan.at + 300)).bids).toEqual([{ teamId: 'rr', priceCr: plan.priceCr }]);
   });
 
+  it('also puts the person first when the AI bid jumped past their price', () => {
+    let room = start();
+    let plan = nextAiBid(room)!;
+    const onOffer = () => bidStatus(room, 'rr', cur(room).startsAt).amountCr;
+    while (plan.priceCr === onOffer()) {
+      room = settleRoom(room, new Date(plan.at))!;
+      plan = nextAiBid(room)!;
+    }
+    const price = onOffer();
+    const jumped = settleRoom(room, new Date(plan.at))!;
+    const bid: RoomCommand = { type: 'bid', actor: host, playerId: cur(room).playerId, priceCr: price };
+    expect(cur(act(jumped, bid, plan.at + 500)).bids.slice(-1)).toEqual([{ teamId: 'rr', priceCr: price }]);
+    // Much later the person had time to see it, and a price that was never on offer is refused.
+    expect(() => act({ ...jumped, live: { ...jumped.live!, current: { ...cur(jumped), lastBidAt: plan.at - 5000 } } }, bid, plan.at + 1)).toThrow(/bid first/);
+    expect(() => act(jumped, { ...bid, priceCr: price - 0.01 }, plan.at + 500)).toThrow(/bid first/);
+  });
+
   it('never breaks the rules and always ends with a legal playing XI', () => {
     const games = [
       { aiTeams: 5, poolSize: 80, code: 'GAMEAA' },

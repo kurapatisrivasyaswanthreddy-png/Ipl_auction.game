@@ -27,10 +27,10 @@ export const POOL_OPTIONS = [
 /** Pause between a hammer and the next player, so everyone sees the result. */
 export const INTERLUDE_MS = 3000;
 /**
- * A person's tap and an AI bid at the same price, this close together: the person
- * wins the tie, because the AI bid hadn't reached their screen yet.
+ * A person's tap this soon after an AI bid was meant for the price before it: the
+ * person goes first, because the AI bid hadn't reached their screen yet.
  */
-const AI_TIE_MS = 1000;
+const AI_TIE_MS = 1200;
 
 export class LiveRuleError extends Error {}
 
@@ -188,9 +188,12 @@ export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, no
 function dropTiedAiBid(room: AuctionRoom, teamId: TeamId, now: number, expectedCr?: number): void {
   const cur = room.live!.current!;
   const last = cur.bids[cur.bids.length - 1];
-  if (!last || last.priceCr !== expectedCr || now - (cur.lastBidAt ?? 0) > AI_TIE_MS) return;
+  if (!last || expectedCr === undefined || now - (cur.lastBidAt ?? 0) > AI_TIE_MS) return;
   const owner = room.participants.find((p) => p.teamId === last.teamId)?.ownerName ?? '';
-  if (isAiOwner(owner) && cur.bids[cur.bids.length - 2]?.teamId !== teamId) cur.bids.pop();
+  if (!isAiOwner(owner) || cur.bids[cur.bids.length - 2]?.teamId === teamId) return;
+  // AI teams may jump several steps, so compare with the price that was on offer before.
+  cur.bids.pop();
+  if (nextPrice(cur) !== expectedCr) cur.bids.push(last);
 }
 
 /** "Not for me": once every other owner has passed too, the player is settled at once. */

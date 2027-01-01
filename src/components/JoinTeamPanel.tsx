@@ -2,7 +2,7 @@ import { Eye, Loader2, LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getTeam } from '../data/teams';
 import { lastUsedName, setIdentity, type RoomIdentity } from '../lib/identity';
-import { isClaimable } from '../server/roomOps';
+import { isClaimable, isJoinable } from '../server/owners';
 import { joinRoom } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import type { TeamId } from '../types/team';
@@ -21,11 +21,11 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const open = room.participants.filter((p) => isClaimable(p.ownerName));
+  const open = room.participants.filter((p) => isJoinable(room, p));
   /** Your own team under the same name (new phone, cleared browser): you can take it back. */
   const isMine = (ownerName: string) => !isClaimable(ownerName) && ownerName.toLowerCase() === name.trim().replace(/\s+/g, ' ').toLowerCase();
-  const selectedOwner = room.participants.find((p) => p.teamId === teamId)?.ownerName ?? '';
-  const canJoin = name.trim().length > 0 && teamId !== null && (isClaimable(selectedOwner) || isMine(selectedOwner)) && !busy;
+  const selected = room.participants.find((p) => p.teamId === teamId);
+  const canJoin = name.trim().length > 0 && !!selected && (isJoinable(room, selected) || isMine(selected.ownerName)) && !busy;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -81,7 +81,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
             {room.participants.map((p) => {
               const team = getTeam(p.teamId);
               const mine = isMine(p.ownerName);
-              const free = isClaimable(p.ownerName) || mine;
+              const free = isJoinable(room, p) || mine;
               const selected = teamId === p.teamId;
               return (
                 <button
@@ -105,7 +105,7 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">{team.shortName}</span>
                     <span className={`block truncate text-[11px] ${free ? 'text-accent-green' : 'text-muted'}`}>
-                      {!p.ownerName ? 'Open' : mine ? `Rejoin · ${p.ownerName}` : free ? `Open · ${p.ownerName}` : p.ownerName}
+                      {!p.ownerName ? (free ? 'Open' : 'Not playing') : mine ? `Rejoin · ${p.ownerName}` : free ? `Open · ${p.ownerName}` : p.ownerName}
                     </span>
                   </span>
                 </button>

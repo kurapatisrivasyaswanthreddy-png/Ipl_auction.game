@@ -49,8 +49,8 @@ export function LandingHero() {
             <span className="text-accent-yellow">YOUR CHAMPIONSHIP.</span>
           </h1>
           <p className="mt-6 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
-            Gather your friends, claim a franchise and bid for the players you want. Every team starts with a 120 Cr
-            purse. Spend it wisely and build the squad that wins the title.
+            Claim a franchise and bid against your friends, AI teams or both. Start from nothing in a mega auction, or
+            keep ten players and fill the gaps in a mini auction.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link to="/create" className="btn-primary h-12 px-6 text-base">

@@ -1,4 +1,4 @@
-import { Gavel, Loader2, Pause, Play, Square, Timer, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Gavel, Loader2, Pause, Play, SkipForward, Square, Timer, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { getPlayer } from '../data/players';
 import { getTeam } from '../data/teams';
@@ -10,9 +10,11 @@ import { serverNow } from '../lib/serverClock';
 import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import { bidStatus, DEFAULT_TIMER_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
-import { isClaimable } from '../server/roomOps';
-import { controlAuction, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
-import type { AuctionRoom } from '../types/auction';
+import { withAiBids } from '../server/aiBidder';
+import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
+import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
+import { controlAuction, passPlayer, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
+import type { AuctionMode, AuctionRoom } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
@@ -110,6 +112,13 @@ function SoundToggle() {
   );
 }
 
+/** Other owners who could still bid on this player. */
+function waitingOn(room: AuctionRoom): string {
+  const cur = room.live!.current!;
+  const left = humanTeams(room).filter((p) => !cur.passed?.includes(p.teamId));
+  return left.length === 1 ? left[0].ownerName : `${left.length} owners`;
+}
+
 /** Re-renders a few times a second so countdowns tick. */
 function useTicker(active: boolean) {
   const [, setN] = useState(0);
@@ -127,8 +136,9 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   const [error, setError] = useState<string | null>(null);
   const [pendingBid, setPendingBid] = useState<PendingBid | null>(null);
   // Show my own bid the moment I tap; the server's answer confirms or undoes it.
-  const view = useMemo(() => withPendingBid(room, pendingBid), [room, pendingBid]);
   const sending = isPending(room, pendingBid);
+  // AI teams' bids are worked out here too, so they show without waiting for the server.
+  const view = sending ? withPendingBid(room, pendingBid) : withAiBids(room, serverNow());
 
   useTicker(live?.state === 'running');
   useAuctionSounds(room);
@@ -258,6 +268,17 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
                       {busy === 'bid' ? <Loader2 size={20} className="animate-spin" /> : <Gavel size={20} />}
                       Bid {formatCr(status.amountCr)}
                     </button>
+                    {leader?.teamId !== me.teamId && (
+                      <button
+                        type="button"
+                        className="btn-secondary mt-2 h-11 w-full"
+                        disabled={paused || opensIn > 0 || leftMs === 0 || busy !== null || cur.passed?.includes(me.teamId)}
+                        onClick={() => run('pass', () => passPlayer(room.code, me, cur.playerId))}
+                      >
+                        {busy === 'pass' ? <Loader2 size={16} className="animate-spin" /> : <SkipForward size={16} />}
+                        {cur.passed?.includes(me.teamId) ? `Passed. Waiting for ${waitingOn(room)}` : 'Pass on this player'}
+                      </button>
+                    )}
                     <p className="mt-2 min-h-[20px] text-center text-sm text-muted">
                       {error ? <span className="text-red-400">{error}</span> : sending ? 'Sending your bid…' : status.ok ? `Bidding as ${getTeam(me.teamId).shortName}` : status.reason}
                     </p>
@@ -295,7 +316,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
             <p className="label-caps">Your team · {getTeam(me.teamId).shortName}</p>
             <p className="mt-2 text-2xl font-extrabold tabular-nums text-accent-green">{formatCr(myStats.remainingPurseCr)}</p>
             <p className="text-xs text-muted">
-              {myStats.totalPlayers}/{room.maxSquadSize} players · {myStats.overseasPlayers}/{room.maxOverseas} overseas
+              {myStats.totalPlayers}/{room.maxSquadSize} players{live.retainedCount ? ` (${live.retainedCount} retained)` : ''} · {myStats.overseasPlayers}/{room.maxOverseas} overseas
             </p>
           </div>
         )}
@@ -382,13 +403,16 @@ const PurseBoard = memo(function PurseBoard({ room, leaderTeamId }: { room: Auct
         {room.participants.map((p) => {
           const t = getTeam(p.teamId);
           const stats = getTeamStats(buildSquad(p), room.purseCr, p.purseAdjustmentCr ?? 0);
-          const open = isClaimable(p.ownerName);
+          const open = !p.ownerName;
           return (
             <li key={p.teamId} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm ${leaderTeamId === p.teamId ? 'bg-card' : ''} ${open ? 'opacity-50' : ''}`}>
               <TeamLogo team={t} size="sm" className="!h-7 !w-7 text-[9px]" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{t.shortName}</span>
-                <span className="block truncate text-[11px] text-muted">{open ? 'No owner' : p.ownerName}</span>
+                <span className="flex items-center gap-1 text-[11px] text-muted">
+                  {isAiOwner(p.ownerName) && <Bot size={11} className="shrink-0" aria-hidden />}
+                  <span className="truncate">{open ? 'Not playing' : p.ownerName}</span>
+                </span>
               </span>
               <span className="w-10 text-right text-xs tabular-nums text-muted">{stats.totalPlayers}</span>
               <span className="w-20 text-right font-bold tabular-nums text-accent-green">{formatCr(stats.remainingPurseCr)}</span>
@@ -417,8 +441,24 @@ function Lobby({
 }) {
   const [timerSec, setTimerSec] = useState<number>(DEFAULT_TIMER_SEC);
   const [poolSize, setPoolSize] = useState<number>(POOL_OPTIONS[0].size);
+  const [mode, setMode] = useState<AuctionMode>('mega');
+  const [aiChoice, setAiChoice] = useState<number | null>(null);
   const joined = room.participants.filter((p) => !isClaimable(p.ownerName));
   const host = room.participants.find((p) => p.teamId === room.hostTeamId);
+  const free = room.participants.length - joined.length;
+  // Until the host chooses, fill up to six teams: enough rivals, and enough players for everyone.
+  const aiTeams = Math.min(free, aiChoice ?? Math.max(0, 6 - joined.length));
+  const aiOptions = [...new Set([0, 3, 5, free].filter((n) => n <= free))].sort((a, b) => a - b);
+  if (!aiOptions.includes(aiTeams)) aiOptions.push(aiTeams);
+  aiOptions.sort((a, b) => a - b);
+  // A mini auction uses only the latest season's players, minus those the teams kept.
+  const available = mode === 'mini' ? CURRENT_PLAYERS.length - RETAINED_COUNT * (joined.length + aiTeams) : Infinity;
+  const pools = POOL_OPTIONS.filter((o) => o.id !== 'standard' || o.size < available).map((o) =>
+    o.size > available ? { ...o, hint: `All ${available} IPL ${RETAINED_SEASON} players left` } : o,
+  );
+  const poolPicked = pools.find((o) => o.size === poolSize) ?? pools[pools.length - 1];
+  const perTeam = Math.floor(Math.min(available, poolPicked.size) / Math.max(1, joined.length + aiTeams)) + (mode === 'mini' ? RETAINED_COUNT : 0);
+  const choice = (on: boolean) => `rounded-xl border px-3 py-2.5 text-left ${on ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -428,11 +468,48 @@ function Lobby({
           <h2 className="text-xl font-extrabold tracking-tight">Auction lobby</h2>
         </div>
         <p className="mt-1 text-sm text-muted">
-          {joined.length} of {room.participants.length} teams have an owner. Teams without an owner won't bid.
+          {joined.length} of {room.participants.length} teams have an owner. The host can add AI teams that bid against you.
         </p>
 
         {isHost ? (
           <div className="mt-6 flex flex-col gap-5">
+            <fieldset>
+              <legend className="label-caps">Auction type</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <button type="button" aria-pressed={mode === 'mega'} onClick={() => setMode('mega')} className={choice(mode === 'mega')}>
+                  <span className="block text-sm font-bold">Mega auction</span>
+                  <span className="block text-xs text-muted">Every team starts empty with {room.purseCr} Cr</span>
+                </button>
+                <button type="button" aria-pressed={mode === 'mini'} onClick={() => setMode('mini')} className={choice(mode === 'mini')}>
+                  <span className="block text-sm font-bold">Mini auction</span>
+                  <span className="block text-xs text-muted">
+                    Teams keep {RETAINED_COUNT} players and bid with {room.purseCr - RETAINED_COST_CR} Cr
+                  </span>
+                </button>
+              </div>
+              {mode === 'mini' && (
+                <p className="mt-2 text-xs text-muted">
+                  Each team keeps {RETAINED_COUNT} of its strongest IPL {RETAINED_SEASON} players, picked by our ratings. This is not the official retention list.
+                </p>
+              )}
+            </fieldset>
+            <fieldset>
+              <legend className="label-caps">AI teams</legend>
+              <p className="mt-1 text-xs text-muted">They bid against you. A friend can take one over at any time.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {aiOptions.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={aiTeams === n}
+                    onClick={() => setAiChoice(n)}
+                    className={`min-h-[44px] min-w-[56px] rounded-xl border px-3 text-sm font-bold ${aiTeams === n ? 'border-accent-yellow bg-card text-white' : 'border-line text-muted hover:text-white'}`}
+                  >
+                    {n === 0 ? 'None' : n === free ? `All ${n}` : n}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <fieldset>
               <legend className="label-caps">Bid timer</legend>
               <p className="mt-1 text-xs text-muted">Seconds on the clock. Every bid resets it.</p>
@@ -453,30 +530,35 @@ function Lobby({
             <fieldset>
               <legend className="label-caps">Player pool</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {POOL_OPTIONS.map((o) => (
+                {pools.map((o) => (
                   <button
                     key={o.id}
                     type="button"
-                    aria-pressed={poolSize === o.size}
+                    aria-pressed={poolPicked.id === o.id}
                     onClick={() => setPoolSize(o.size)}
-                    className={`rounded-xl border px-3 py-2.5 text-left ${poolSize === o.size ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`}
+                    className={`rounded-xl border px-3 py-2.5 text-left ${poolPicked.id === o.id ? 'border-accent-yellow bg-card' : 'border-line hover:bg-card'}`}
                   >
                     <span className="block text-sm font-bold">{o.label}</span>
                     <span className="block text-xs text-muted">{o.hint}</span>
                   </button>
                 ))}
               </div>
+              {perTeam < 12 && (
+                <p className="mt-2 text-xs text-accent-yellow">
+                  That's only about {perTeam} players per team, and a playing XI needs 11. Pick a bigger pool{aiTeams > 0 ? ' or fewer AI teams' : ''}.
+                </p>
+              )}
             </fieldset>
             {error && <p className="text-sm text-red-400">{error}</p>}
             <button
               type="button"
               className="btn-primary h-14 text-lg"
               disabled={busy !== null}
-              onClick={() => run('start', () => startAuction(room.code, me!, timerSec, poolSize))}
+              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, aiTeams }))}
             >
               {busy === 'start' ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />} Start auction
             </button>
-            <p className="text-xs text-muted">Starting empties every squad: the auction builds the teams. You can pause, change the timer or stop at any time.</p>
+            <p className="text-xs text-muted">{mode === 'mini' ? 'Starting resets every squad to its retained players.' : 'Starting empties every squad: the auction builds the teams.'} You can pause, change the timer or stop at any time.</p>
           </div>
         ) : (
           <p className="mt-6 flex items-center gap-2 rounded-xl border border-dashed border-line px-4 py-4 text-sm text-muted">

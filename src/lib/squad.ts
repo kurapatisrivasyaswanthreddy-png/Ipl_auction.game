@@ -8,7 +8,7 @@ import type { Team } from '../types/team';
 export function buildSquad(participant: TeamParticipant): SquadPlayer[] {
   return participant.purchases.flatMap((purchase) => {
     const player = getPlayer(purchase.playerId);
-    return player ? [{ ...player, priceCr: purchase.priceCr }] : [];
+    return player ? [{ ...player, priceCr: purchase.priceCr, ...(purchase.retained ? { retained: true } : {}) }] : [];
   });
 }
 

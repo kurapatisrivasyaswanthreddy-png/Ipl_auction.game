@@ -4,6 +4,8 @@ import type { TeamId } from './team';
 export interface Purchase {
   playerId: string;
   priceCr: number;
+  /** Kept from before a mini auction, not bought in it. */
+  retained?: boolean;
 }
 
 /** A franchise taking part in a room, controlled by one owner. */
@@ -66,10 +68,20 @@ export interface LiveLot {
   startsAt: number;
   /** Server time (ms) when the hammer falls unless someone bids. */
   endsAt: number;
+  /** Server time (ms) of the latest bid. */
+  lastBidAt?: number;
+  /** Teams that have passed on this player. */
+  passed?: TeamId[];
 }
+
+export type AuctionMode = 'mega' | 'mini';
 
 export interface LiveAuction {
   state: 'running' | 'paused' | 'ended';
+  /** Mega: every squad starts empty. Mini: teams start with retained players. */
+  mode?: AuctionMode;
+  /** Players each team started with in a mini auction. */
+  retainedCount?: number;
   /** Seconds on the clock, reset by every bid. */
   timerSec: number;
   /** Players still to come, in order. */

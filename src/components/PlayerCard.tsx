@@ -14,6 +14,7 @@ export function PlayerCard({ player }: PlayerCardProps) {
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[15px] font-semibold text-white">{player.name}</span>
           {player.isOverseas && <OverseasBadge />}
+          {player.retained && <span className="shrink-0 rounded bg-accent-yellow/10 px-1.5 py-0.5 text-[10px] font-bold text-accent-yellow">Retained</span>}
         </div>
         {line && <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted">{line}</p>}
       </div>

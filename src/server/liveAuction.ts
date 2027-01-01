@@ -8,11 +8,14 @@
  */
 import { getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
-import { basePrice, bidIncrement, buildLotOrder, impact } from '../lib/auctionSim';
+import { basePrice, buildLotOrder, createRng, impact, seedFromString } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
 import { buildSquad, getTeamStats } from '../lib/squad';
-import type { AuctionRoom, LiveAuction } from '../types/auction';
+import type { AuctionMode, AuctionRoom, LiveAuction, TeamParticipant } from '../types/auction';
 import type { TeamId } from '../types/team';
+import { finishAiBids, nextAiBid, nextPrice, runAiBids } from './aiBidder';
+import { aiOwnerName, humanTeams, isAiOwner } from './owners';
+import { RETAINED_COUNT, retainedPurchases } from './retained';
 
 export const TIMER_OPTIONS = [5, 10, 15, 20, 30] as const;
 export const DEFAULT_TIMER_SEC = 15;
@@ -23,40 +26,67 @@ export const POOL_OPTIONS = [
 ] as const;
 /** Pause between a hammer and the next player, so everyone sees the result. */
 export const INTERLUDE_MS = 3000;
+/**
+ * A person's tap and an AI bid at the same price, this close together: the person
+ * wins the tie, because the AI bid hadn't reached their screen yet.
+ */
+const AI_TIE_MS = 1000;
 
 export class LiveRuleError extends Error {}
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 // ---------- start / stop / pause ----------
 
-export function startLive(room: AuctionRoom, settings: { timerSec: number; poolSize: number }, now: number): void {
+export interface StartSettings {
+  timerSec: number;
+  poolSize: number;
+  mode?: AuctionMode;
+  /** How many teams without an owner the computer should run. */
+  aiTeams?: number;
+}
+
+export function startLive(room: AuctionRoom, settings: StartSettings, now: number): void {
   if (room.live) throw new LiveRuleError('The auction has already started');
   const timerSec = Number(settings.timerSec);
   if (!TIMER_OPTIONS.includes(timerSec as (typeof TIMER_OPTIONS)[number])) throw new LiveRuleError('Pick a bid timer');
   const poolSize = Math.max(20, Math.min(PLAYERS.length, Math.round(Number(settings.poolSize) || 0)));
 
-  // Squads start empty: the live auction is how teams are built.
+  const mode: AuctionMode = settings.mode === 'mini' ? 'mini' : 'mega';
+  addAiTeams(room, Math.round(Number(settings.aiTeams) || 0));
+
+  // Mega: squads start empty. Mini: teams taking part keep their retained players.
   for (const p of room.participants) {
-    p.purchases = [];
+    p.purchases = mode === 'mini' && p.ownerName ? retainedPurchases(p.teamId) : [];
     delete p.playingXI;
     delete p.purseAdjustmentCr;
   }
   room.trades = [];
 
-  const pool = [...PLAYERS].sort((a, b) => impact(b) - impact(a)).slice(0, poolSize);
+  const kept = new Set(room.participants.flatMap((p) => p.purchases.map((x) => x.playerId)));
+  const pool = PLAYERS.filter((p) => !kept.has(p.id)).sort((a, b) => impact(b) - impact(a)).slice(0, poolSize);
   room.live = {
     state: 'running',
+    mode,
+    ...(mode === 'mini' ? { retainedCount: RETAINED_COUNT } : {}),
     timerSec,
     queue: buildLotOrder(pool).map(({ player, set }) => ({ playerId: player.id, set })),
     current: null,
     lotCount: 0,
-    poolSize,
+    poolSize: pool.length,
     startedAt: now,
   };
   room.auctionLog = [];
   room.status = 'live';
   openNextLot(room, now, 1500);
+}
+
+/** Hands `count` teams without an owner to the computer, picked differently in each room. */
+function addAiTeams(room: AuctionRoom, count: number): void {
+  const rng = createRng(seedFromString(room.code));
+  const free = room.participants
+    .filter((p) => !p.ownerName)
+    .map((p) => ({ p, order: rng() }))
+    .sort((a, b) => a.order - b.order);
+  for (const { p } of free.slice(0, Math.max(0, count))) p.ownerName = aiOwnerName(room.participants.indexOf(p));
 }
 
 export function pauseLive(room: AuctionRoom, now: number): void {
@@ -72,6 +102,7 @@ export function resumeLive(room: AuctionRoom, now: number): void {
   const shift = Math.max(0, now - (live.pausedAt ?? now));
   if (live.current) {
     live.current.startsAt += shift;
+    if (live.current.lastBidAt) live.current.lastBidAt += shift;
     // Give at least 5 seconds after a pause so nobody is caught out.
     live.current.endsAt = Math.max(live.current.endsAt + shift, now + 5000);
   }
@@ -111,7 +142,7 @@ export function bidStatus(room: AuctionRoom, teamId: TeamId, now: number): BidSt
   const live = room.live;
   const cur = live?.current;
   const leader = cur?.bids[cur.bids.length - 1];
-  const amountCr = cur ? (leader ? round2(leader.priceCr + bidIncrement(leader.priceCr)) : cur.basePriceCr) : 0;
+  const amountCr = cur ? nextPrice(cur) : 0;
   const no = (reason: string): BidStatus => ({ ok: false, amountCr, reason });
 
   if (!live || live.state === 'ended') return no('The auction has ended');
@@ -123,17 +154,23 @@ export function bidStatus(room: AuctionRoom, teamId: TeamId, now: number): BidSt
 
   const participant = room.participants.find((p) => p.teamId === teamId);
   if (!participant) return no('Join a team to bid');
-  const squad = buildSquad(participant);
-  const stats = getTeamStats(squad, room.purseCr, participant.purseAdjustmentCr ?? 0);
-  if (stats.totalPlayers >= room.maxSquadSize) return no('Your squad is full');
-  if (getPlayer(cur.playerId)?.isOverseas && stats.overseasPlayers >= room.maxOverseas) return no('Overseas limit reached');
-  if (stats.remainingPurseCr < amountCr) return no(`Not enough purse (${formatCr(stats.remainingPurseCr)} left)`);
-  return { ok: true, amountCr };
+  const blocked = cannotBuy(room, participant, amountCr);
+  return blocked ? no(blocked) : { ok: true, amountCr };
+}
+
+/** Why this team can't take the current player at this price, if anything stops it. */
+function cannotBuy(room: AuctionRoom, participant: TeamParticipant, amountCr: number): string | null {
+  const stats = getTeamStats(buildSquad(participant), room.purseCr, participant.purseAdjustmentCr ?? 0);
+  if (stats.totalPlayers >= room.maxSquadSize) return 'Your squad is full';
+  if (getPlayer(room.live!.current!.playerId)?.isOverseas && stats.overseasPlayers >= room.maxOverseas) return 'Overseas limit reached';
+  if (stats.remainingPurseCr < amountCr) return `Not enough purse (${formatCr(stats.remainingPurseCr)} left)`;
+  return null;
 }
 
 export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, now: number, expectedCr?: number): void {
   const cur = room.live?.current;
   if (!cur || cur.playerId !== playerId) throw new LiveRuleError('That player is no longer on the block');
+  dropTiedAiBid(room, teamId, now, expectedCr);
   const status = bidStatus(room, teamId, now);
   if (!status.ok) throw new LiveRuleError(status.reason ?? 'You cannot bid right now');
   // Two teams tapped at once: never charge the slower one more than it agreed to.
@@ -143,7 +180,48 @@ export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, no
   }
   cur.bids.push({ teamId, priceCr: status.amountCr });
   // Every bid resets the clock.
+  cur.lastBidAt = now;
+  cur.passed = cur.passed?.filter((id) => id !== teamId);
   cur.endsAt = Math.max(cur.endsAt, now + room.live!.timerSec * 1000);
+}
+
+function dropTiedAiBid(room: AuctionRoom, teamId: TeamId, now: number, expectedCr?: number): void {
+  const cur = room.live!.current!;
+  const last = cur.bids[cur.bids.length - 1];
+  if (!last || last.priceCr !== expectedCr || now - (cur.lastBidAt ?? 0) > AI_TIE_MS) return;
+  const owner = room.participants.find((p) => p.teamId === last.teamId)?.ownerName ?? '';
+  if (isAiOwner(owner) && cur.bids[cur.bids.length - 2]?.teamId !== teamId) cur.bids.pop();
+}
+
+/** "Not for me": once every other owner has passed too, the player is settled at once. */
+export function passLot(room: AuctionRoom, teamId: TeamId, playerId: string, now: number): void {
+  const live = requireLive(room);
+  const cur = live.current;
+  if (!cur || cur.playerId !== playerId) throw new LiveRuleError('That player is no longer on the block');
+  if (live.state !== 'running') throw new LiveRuleError('The auction is not running');
+  if (now < cur.startsAt) throw new LiveRuleError('Bidding has not opened yet');
+  if (cur.bids[cur.bids.length - 1]?.teamId === teamId) throw new LiveRuleError("You're the highest bidder");
+  cur.passed = [...new Set([...(cur.passed ?? []), teamId])];
+  settlePasses(room, now);
+}
+
+/** True when no other person can or wants to bid on this player. */
+function peopleAreOut(room: AuctionRoom): boolean {
+  const cur = room.live!.current!;
+  const leader = cur.bids[cur.bids.length - 1]?.teamId;
+  return humanTeams(room).every((p) => p.teamId === leader || cur.passed?.includes(p.teamId) || cannotBuy(room, p, nextPrice(cur)) !== null);
+}
+
+function settlePasses(room: AuctionRoom, now: number): void {
+  const cur = room.live!.current!;
+  if (!peopleAreOut(room)) return;
+  const leader = room.participants.find((p) => p.teamId === cur.bids[cur.bids.length - 1]?.teamId);
+  const personLeads = !!leader && !isAiOwner(leader.ownerName);
+  // A leading person must get the chance to answer an AI bid.
+  if (personLeads && nextAiBid(room)) return;
+  finishAiBids(room, now);
+  closeLot(room);
+  openNextLot(room, now, INTERLUDE_MS);
 }
 
 // ---------- the clock ----------
@@ -156,7 +234,9 @@ export function placeBid(room: AuctionRoom, teamId: TeamId, playerId: string, no
  */
 export function settleLive(room: AuctionRoom, now: number): boolean {
   const live = room.live;
-  if (!live || live.state !== 'running' || !live.current || now < live.current.endsAt) return false;
+  if (!live || live.state !== 'running' || !live.current) return false;
+  const aiBid = runAiBids(room, now);
+  if (now < live.current.endsAt) return aiBid;
   closeLot(room);
   openNextLot(room, now, INTERLUDE_MS);
   return true;

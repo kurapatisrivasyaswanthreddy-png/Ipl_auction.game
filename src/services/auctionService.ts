@@ -14,7 +14,7 @@ import {
   type TradeAction,
 } from '../server/roomOps';
 import { syncServerClock } from '../lib/serverClock';
-import type { AuctionRoom } from '../types/auction';
+import type { AuctionMode, AuctionRoom } from '../types/auction';
 import type { TeamId } from '../types/team';
 
 export type { CreateRoomInput, TradeAction };
@@ -224,8 +224,16 @@ export function respondToTrade(code: string, tradeId: string, action: TradeActio
 
 export type { Actor };
 
-export function startAuction(code: string, actor: Actor, timerSec: number, poolSize: number): Promise<AuctionRoom> {
-  return be().command(code, { type: 'startAuction', actor, timerSec, poolSize });
+export interface StartOptions {
+  timerSec: number;
+  poolSize: number;
+  mode: AuctionMode;
+  /** How many teams without an owner the computer runs. */
+  aiTeams: number;
+}
+
+export function startAuction(code: string, actor: Actor, options: StartOptions): Promise<AuctionRoom> {
+  return be().command(code, { type: 'startAuction', actor, ...options });
 }
 
 export type AuctionControl = 'pauseAuction' | 'resumeAuction' | 'stopAuction';
@@ -236,6 +244,11 @@ export function controlAuction(code: string, actor: Actor, action: AuctionContro
 
 export function setBidTimer(code: string, actor: Actor, timerSec: number): Promise<AuctionRoom> {
   return be().command(code, { type: 'setTimer', actor, timerSec });
+}
+
+/** Says you don't want this player; once every owner has passed he is settled at once. */
+export function passPlayer(code: string, actor: Actor, playerId: string): Promise<AuctionRoom> {
+  return be().command(code, { type: 'pass', actor, playerId });
 }
 
 /** `priceCr` is the price on the button; the server refuses the bid if it has moved on. */

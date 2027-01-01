@@ -33,7 +33,7 @@ const MIN_PRICE = 0.3;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Deterministic PRNG (mulberry32). */
-function createRng(seed: number) {
+export function createRng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -67,7 +67,7 @@ export function basePrice(p: Player): number {
 }
 
 /** Market value in crore: steep curve so stars cost far more than squad players. */
-function fairValue(p: Player): number {
+export function fairValue(p: Player): number {
   const x = Math.min(1.3, Math.max(0, (impact(p) - 50) / 45));
   return 0.3 + 15 * Math.pow(x, 2.5);
 }

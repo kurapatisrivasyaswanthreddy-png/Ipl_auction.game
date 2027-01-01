@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { nextPollDelay } from '../lib/livePolling';
+import { BIDDING_POLL_MS, MAX_IN_FLIGHT, nextPollDelay, shouldOverlap } from '../lib/livePolling';
 import { serverNow } from '../lib/serverClock';
 import { getRoom, pollRoom, SHARED_ROOMS } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
@@ -54,27 +54,31 @@ export function useAuctionRoom(code: string | undefined) {
 
   // Live updates: pick up joins, bids, trades and XIs from other players.
   // Browser-only rooms poll too while an auction runs, to advance its clock.
-  // Each check is scheduled after the previous answer, so a slow network never
-  // skips a turn or piles up requests.
+  // Normally each check waits for the previous answer. While people bid against
+  // each other, a few may overlap, so news isn't held up by a slow round trip.
   useEffect(() => {
     if (!code) return;
     let stopped = false;
-    let busy = false;
+    let inFlight = 0;
     let failures = 0;
     let timer: number | undefined;
 
     const schedule = (ms = nextPollDelay(roomRef.current, serverNow(), failures)) => {
       window.clearTimeout(timer);
-      if (!stopped) timer = window.setTimeout(tick, ms);
+      timer = stopped ? undefined : window.setTimeout(tick, ms);
     };
     const tick = async () => {
-      if (stopped || busy) return;
+      timer = undefined;
+      const overlap = SHARED_ROOMS && failures === 0 && shouldOverlap(roomRef.current, serverNow());
+      // Full up: the next answer to arrive starts the following check.
+      if (stopped || inFlight >= (overlap ? MAX_IN_FLIGHT : 1)) return;
       // A hidden tab stops checking; coming back restarts it straight away.
       if (document.visibilityState !== 'visible') return;
       const known = roomRef.current;
       const running = known?.live && known.live.state !== 'ended';
       if (!known || (!SHARED_ROOMS && !running)) return schedule(1000);
-      busy = true;
+      inFlight++;
+      if (overlap) schedule(BIDDING_POLL_MS);
       try {
         const res = await pollRoom(code, known.version ?? 0);
         failures = 0;
@@ -83,8 +87,8 @@ export function useAuctionRoom(code: string | undefined) {
         // Temporary network blip: try again, waiting longer each time.
         failures++;
       } finally {
-        busy = false;
-        schedule();
+        inFlight--;
+        if (timer === undefined) schedule();
       }
     };
     const onVisible = () => {

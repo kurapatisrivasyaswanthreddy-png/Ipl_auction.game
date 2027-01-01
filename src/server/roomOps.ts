@@ -10,9 +10,12 @@ import { seedFromString, simulateAuction } from '../lib/auctionSim';
 import { buildSquad } from '../lib/squad';
 import { applyTrade, validateTrade, type TradeDraft } from '../lib/trade';
 import { validateXI } from '../lib/xi';
-import { LiveRuleError, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
-import type { AuctionRoom, Trade } from '../types/auction';
+import { LiveRuleError, passLot, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
+import { AI_SUFFIX, aiOwnerName, isClaimable, isJoinable } from './owners';
+import type { AuctionMode, AuctionRoom, Trade } from '../types/auction';
 import type { TeamId } from '../types/team';
+
+export { AI_SUFFIX, isClaimable };
 
 export class RoomError extends Error {
   constructor(
@@ -35,13 +38,14 @@ export interface Actor {
 
 export type RoomCommand =
   | { type: 'join'; teamId: TeamId; name: string }
-  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number }
+  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; aiTeams?: number }
   | { type: 'pauseAuction'; actor: Actor }
   | { type: 'resumeAuction'; actor: Actor }
   | { type: 'stopAuction'; actor: Actor }
   | { type: 'setTimer'; actor: Actor; timerSec: number }
   /** `priceCr`: the price the player saw. Optional so pages loaded before this field keep working. */
   | { type: 'bid'; actor: Actor; playerId: string; priceCr?: number }
+  | { type: 'pass'; actor: Actor; playerId: string }
   | { type: 'saveXI'; actor?: Actor; teamId: TeamId; playerIds: string[] | null }
   | { type: 'proposeTrade'; actor?: Actor; draft: TradeDraft }
   | { type: 'respondTrade'; actor?: Actor; tradeId: string; action: TradeAction }
@@ -110,9 +114,6 @@ export function createEmptyRoom(input: CreateRoomInput, code: string, now = new 
   };
 }
 
-const AI_OWNERS = ['Aarav', 'Diya', 'Kabir', 'Meera', 'Rohan', 'Ananya', 'Vihaan', 'Isha', 'Arjun', 'Zara'];
-export const AI_SUFFIX = ' (AI)';
-
 /** A room whose squads were filled by a full AI auction over the pool. */
 export function createSimulatedRoom(code: string, now = new Date()): AuctionRoom {
   const config = { seed: seedFromString(code), purseCr: 120, minSquadSize: 18, maxSquadSize: 25, maxOverseas: 8 };
@@ -134,7 +135,7 @@ export function createSimulatedRoom(code: string, now = new Date()): AuctionRoom
     auctionLog: lots,
     participants: TEAMS.map((team, i) => ({
       teamId: team.id,
-      ownerName: `${AI_OWNERS[i % AI_OWNERS.length]}${AI_SUFFIX}`,
+      ownerName: aiOwnerName(i),
       purchases: purchases[team.id],
     })),
   };
@@ -143,9 +144,6 @@ export function createSimulatedRoom(code: string, now = new Date()): AuctionRoom
 // ---------- commands ----------
 
 const newTradeId = () => `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-
-/** A team a new player may take: unowned, or run by an AI owner. */
-export const isClaimable = (ownerName: string) => !ownerName || ownerName.endsWith(AI_SUFFIX);
 
 /** The actor must own the team they say they're acting for. */
 function requireMember(room: AuctionRoom, actor: Actor | undefined): Actor {
@@ -225,7 +223,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
   switch (cmd.type) {
     case 'startAuction':
       requireHost(next, cmd.actor);
-      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize }, t));
+      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize, mode: cmd.mode, aiTeams: cmd.aiTeams }, t));
       break;
     case 'pauseAuction':
       requireHost(next, cmd.actor);
@@ -248,6 +246,11 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
       live(() => placeBid(next, actor.teamId, String(cmd.playerId), t, cmd.priceCr));
       break;
     }
+    case 'pass': {
+      const actor = requireMember(next, cmd.actor);
+      live(() => passLot(next, actor.teamId, String(cmd.playerId), t));
+      break;
+    }
     case 'join': {
       const name = cleanName(cmd.name, 'your name');
       const p = next.participants.find((x) => x.teamId === cmd.teamId);
@@ -257,6 +260,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
         const short = TEAMS.find((t) => t.id === cmd.teamId)?.shortName ?? cmd.teamId;
         throw new RoomError(`${short} is already taken by ${p.ownerName}. Pick another franchise.`, 409);
       }
+      if (!sameName && !isJoinable(next, p)) throw new RoomError('This mini auction started without that team. Take over an AI team instead.', 409);
       p.ownerName = name;
       break;
     }

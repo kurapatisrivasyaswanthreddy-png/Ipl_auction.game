@@ -51,4 +51,6 @@ export interface Player {
 /** A player as he appears in a franchise squad, with the price paid. */
 export interface SquadPlayer extends Player {
   priceCr: number;
+  /** Kept from before a mini auction. */
+  retained?: boolean;
 }

@@ -4,7 +4,8 @@ An interactive IPL mega-auction web application featuring a 312-player pool buil
 
 ## Features
 
-- **Live & AI Mock Auctions**: Create or join 6-letter auction rooms, bid in real time against friends or AI franchises, and replay completed auctions.
+- **Live & AI Mock Auctions**: Create or join 6-letter auction rooms, bid in real time against friends and AI teams (`src/server/aiBidder.ts`), pass on players you don't want, and replay AI mock auctions.
+- **Mega or Mini Auction**: Start with empty squads and 120 Cr, or keep ten players per team (our own pick from the latest IPL season, `src/server/retained.ts`) and bid with 40 Cr.
 - **312-Player Cricsheet Pool**: Recency-weighted batting and bowling percentile ratings derived from IPL (2008–2026) and T20I match data.
 - **Squad Management & Rules**: Automatic purse tracking, overseas player limits, role balance, and Best-XI selection validation.
 - **Post-Auction Trade Window**: Propose, accept, reject, or withdraw player trades with automatic validation and conflict cancellation.
@@ -14,7 +15,7 @@ An interactive IPL mega-auction web application featuring a 312-player pool buil
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (17 test suites, 186 unit tests)
+- **Testing**: Vitest (18 test suites, 200 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -33,7 +34,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (186 tests across 17 files)
+# Run unit tests (200 tests across 18 files)
 npm test
 
 # Production build
@@ -44,7 +45,7 @@ npm run build
 
 Live site: https://auction-arena-ipl.netlify.app
 
-On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serves `/api/rooms` and stores each room in Netlify Blobs (`src/server/roomsApi.ts`, domain rules in `src/server/roomOps.ts`). Conditional writes (`onlyIfMatch` / `onlyIfNew`) prevent concurrent players from overwriting each other, and open rooms check for changes: about every 0.3 s after the last answer while bidding is open, 1 s between players, 1.5 s in the lobby or when paused, and 4 s once finished (`src/lib/livePolling.ts`). Hidden tabs don't poll.
+On Netlify, rooms are shared across players: `netlify/functions/rooms.mts` serves `/api/rooms` and stores each room in Netlify Blobs (`src/server/roomsApi.ts`, domain rules in `src/server/roomOps.ts`). Conditional writes (`onlyIfMatch` / `onlyIfNew`) prevent concurrent players from overwriting each other, and open rooms check for changes: every 0.3 s while two or more people bid against each other (up to three checks may overlap), about every 1 s when one person plays AI teams (their bids are worked out on the phone), 1 s between players, 1.5 s in the lobby or when paused, and 4 s once finished (`src/lib/livePolling.ts`). Hidden tabs don't poll.
 
 ```bash
 npm run dev:netlify   # App + rooms API locally at http://localhost:8888

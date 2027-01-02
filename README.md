@@ -10,12 +10,14 @@ An interactive IPL mega-auction web application featuring all 809 players in IPL
 - **Squad Management & Rules**: Automatic purse tracking, overseas player limits, role balance, and Best-XI selection validation.
 - **Post-Auction Trade Window**: Propose, accept, reject, or withdraw player trades with automatic validation and conflict cancellation.
 - **Franchise Rankings**: Compare built squads and Best-XI lineups on the leaderboard.
+- **Seat Keys**: Each player's phone gets a secret key for its team when it joins, so nobody can bid, chat, trade or run the auction in someone else's name. To play on another phone, tap **Use on another phone** and open that private link there (`src/server/seats.ts`).
+- **Auction Sounds & Reactions**: A sweep for each new player, a tick on every rival bid, an alert when you're outbid, a gavel when the hammer falls (with a fanfare when the player is yours), and eight one-tap emoji reactions that float up everyone's screen, with a "🔥 ×5" combo when the room piles on. All sounds are made in the browser, no audio files.
 - **Demo Room**: Explore `/room/DMJDLB` with all 10 franchises pre-populated with mock squads.
 
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (20 test suites, 211 unit tests)
+- **Testing**: Vitest (24 test suites, 246 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -34,7 +36,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (211 tests across 20 files)
+# Run unit tests (246 tests across 24 files)
 npm test
 
 # Production build

@@ -94,8 +94,31 @@
 .float-up {
   animation: float-up 2.8s ease-out both;
 }
+@keyframes combo-pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.combo-pop {
+  animation: combo-pop 2.2s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .float-up {
+  .float-up,
+  .combo-pop {
     animation: none;
   }
 }

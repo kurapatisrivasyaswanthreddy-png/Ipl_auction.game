@@ -7,7 +7,8 @@ import type { RoomIdentity } from '../lib/identity';
 import { isPending, withPendingBid, type PendingBid } from '../lib/pendingBid';
 import { rankByModel } from '../lib/mlRanking';
 import { serverNow } from '../lib/serverClock';
-import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
+import { audioReady, bidTick, countdownBeep, newLotSound, outbidAlert, setSoundEnabled, soldSound, soundEnabled, unlockAudio, unsoldTone, wonFanfare } from '../lib/sound';
+import { auctionSounds, type AuctionSound } from '../lib/auctionSounds';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import { bidStatus, DEFAULT_TIMER_SEC, EXTRA_TIME_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
 import { withAiBids } from '../server/aiBidder';
@@ -15,6 +16,7 @@ import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
 import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
 import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
+import type { TeamId } from '../types/team';
 import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
 import { OverseasBadge } from './OverseasBadge';
@@ -33,14 +35,24 @@ interface LiveAuctionPanelProps {
   onViewTeam: (teamId: string) => void;
 }
 
+const PLAY: Record<AuctionSound, () => void> = {
+  newLot: newLotSound,
+  bid: bidTick,
+  outbid: outbidAlert,
+  won: wonFanfare,
+  sold: soldSound,
+  unsold: unsoldTone,
+};
+
 /**
  * Alerts: a beep each second for the last 5 seconds of a lot (again after a
- * bid resets the clock), a chime when a player is sold, a low note if unsold.
+ * bid resets the clock), a sweep for each new player, a tick when someone else
+ * bids, a warning when you're outbid, and a gavel when the hammer falls
+ * (with a fanfare if the player is yours, a low note if unsold).
  */
-function useAuctionSounds(room: AuctionRoom) {
+function useAuctionSounds(room: AuctionRoom, myTeamId: TeamId | undefined) {
   const lastBeep = useRef('');
-  const logLen = room.auctionLog?.length ?? 0;
-  const lastLogLen = useRef(logLen);
+  const prevRoom = useRef<AuctionRoom | null>(null);
 
   // Phones only allow sound after a tap: unlock on the first one.
   useEffect(() => {
@@ -54,13 +66,20 @@ function useAuctionSounds(room: AuctionRoom) {
   }, []);
 
   useEffect(() => {
-    if (logLen > lastLogLen.current) {
-      const last = room.auctionLog![logLen - 1];
-      if (last.soldTo) soldChime();
-      else unsoldTone();
-    }
-    lastLogLen.current = logLen;
-  }, [logLen, room.auctionLog]);
+    // The hammer sound already says a new player is next, so skip the sweep then.
+    const events = auctionSounds(prevRoom.current, room, myTeamId);
+    const result = events.find((e) => e === 'won' || e === 'sold' || e === 'unsold');
+    if (result) PLAY[result]();
+    else events.forEach((e) => PLAY[e]());
+    // A server answer can briefly show fewer bids than the AI bids worked out here.
+    // Keep the fuller picture, so the same bid doesn't tick twice.
+    const was = prevRoom.current?.live?.current;
+    const cur = room.live?.current;
+    const fewer =
+      (room.auctionLog?.length ?? 0) < (prevRoom.current?.auctionLog?.length ?? 0) ||
+      (!!was && !!cur && was.lot === cur.lot && cur.bids.length < was.bids.length);
+    if (!fewer) prevRoom.current = room;
+  });
 
   // Runs after every render (the ticker re-renders 4x a second).
   useEffect(() => {
@@ -143,7 +162,8 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   const view = sending ? withPendingBid(room, pendingBid) : withAiBids(room, serverNow());
 
   useTicker(live?.state === 'running');
-  useAuctionSounds(room);
+  // From what's on screen, so AI teams' bids tick as they appear.
+  useAuctionSounds(view, me?.teamId);
 
   async function run(key: string, fn: () => Promise<AuctionRoom>) {
     setBusy(key);

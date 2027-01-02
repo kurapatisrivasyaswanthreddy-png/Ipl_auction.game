@@ -19,7 +19,8 @@ import { TeamSwitcher } from '../components/TeamSwitcher';
 import { TradeWindow } from '../components/TradeWindow';
 import { getTeam, isTeamId } from '../data/teams';
 import { useAuctionRoom } from '../hooks/useAuctionRoom';
-import { getIdentity, type RoomIdentity } from '../lib/identity';
+import { getIdentity, seatFromHash, setIdentity, type RoomIdentity } from '../lib/identity';
+import { RejoinLinkButton } from '../components/RejoinLinkButton';
 import { wasRemoved } from '../server/owners';
 import { isSeedRoom, resetRoom, SHARED_ROOMS } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
@@ -52,6 +53,23 @@ export function AuctionRoomPage() {
   return <RoomDashboard key={state.room.code} room={state.room} onRoomChange={setRoom} onRefresh={refresh} />;
 }
 
+/**
+ * Opened from a rejoin link (`#seat=team.key`): this browser becomes that team's owner.
+ * The server checks the key on the first command, so a made-up link gets nowhere.
+ */
+function claimSeatFromLink(room: AuctionRoom): RoomIdentity | null {
+  if (typeof window === 'undefined') return null;
+  const seat = seatFromHash(window.location.hash);
+  if (!seat) return null;
+  // The key must not stay in the address bar, history or a shared screenshot.
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  const owner = room.participants.find((p) => p.teamId === seat.teamId)?.ownerName;
+  if (!owner) return null;
+  const me = { teamId: seat.teamId, name: owner, key: seat.key };
+  setIdentity(room.code, me);
+  return me;
+}
+
 function ReadOnlyNotice({ text, action }: { text: string; action: { label: string; onClick: () => void } }) {
   return (
     <div className="panel flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -68,7 +86,7 @@ function ReadOnlyNotice({ text, action }: { text: string; action: { label: strin
 function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; onRoomChange: (room: AuctionRoom) => void; onRefresh: () => void }) {
   const [params, setParams] = useSearchParams();
   const [resetting, setResetting] = useState(false);
-  const [identity, setMe] = useState<RoomIdentity | null>(() => getIdentity(room.code));
+  const [identity, setMe] = useState<RoomIdentity | null>(() => claimSeatFromLink(room) ?? getIdentity(room.code));
   const [watching, setWatching] = useState(false);
 
   const seed = isSeedRoom(room.code);
@@ -178,6 +196,7 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted">
             <span className="h-2 w-2 rounded-full" style={{ background: getTeam(me.teamId).primaryColor }} aria-hidden />
             Playing as <span className="font-bold text-white">{getTeam(me.teamId).shortName}</span> · {me.name}
+            {SHARED_ROOMS && !seed && <RejoinLinkButton code={room.code} />}
           </p>
         )}
 

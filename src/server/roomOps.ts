@@ -35,10 +35,13 @@ export type TradeAction = 'accept' | 'reject' | 'cancel';
 export interface Actor {
   teamId: TeamId;
   name: string;
+  /** Seat key from the server when this phone claimed the team (shared rooms). */
+  key?: string;
 }
 
 export type RoomCommand =
-  | { type: 'join'; teamId: TeamId; name: string }
+  /** `key`: this phone's seat key for the team, when taking back a team it already owns. */
+  | { type: 'join'; teamId: TeamId; name: string; key?: string }
   | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; players?: PlayerPool; aiTeams?: number; secondRound?: boolean }
   | { type: 'pauseAuction'; actor: Actor }
   | { type: 'resumeAuction'; actor: Actor }

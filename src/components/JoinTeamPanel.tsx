@@ -52,10 +52,10 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
       </h2>
       <p className="mt-1 text-sm text-muted">
         {room.locked
-          ? 'The host has locked this room, so nobody new can join. Already in? Enter the same name to take your team back. Otherwise, just watch.'
+          ? 'The host has locked this room, so nobody new can join. Already in on another phone? Open the rejoin link from that phone. Otherwise, just watch.'
           : open.length
-          ? `Enter your name and pick ${open.length === 1 ? 'the last open franchise' : `one of the ${open.length} open franchises`}. Rejoining? Use the same name as before.`
-          : 'Every franchise is taken. If one is yours, enter the same name to take it back. Otherwise, just watch.'}
+          ? `Enter your name and pick ${open.length === 1 ? 'the last open franchise' : `one of the ${open.length} open franchises`}. Rejoining on a new phone? Open the rejoin link from your first phone.`
+          : 'Every franchise is taken. If one is yours, open the rejoin link from the phone you joined on. Otherwise, just watch.'}
       </p>
 
       <form onSubmit={submit} className="mt-5 flex flex-col gap-5">

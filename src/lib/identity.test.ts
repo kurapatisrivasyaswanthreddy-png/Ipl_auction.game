@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearIdentity, getIdentity, lastUsedName, setIdentity } from './identity';
+import { clearIdentity, getIdentity, lastUsedName, rejoinLink, seatFromHash, setIdentity } from './identity';
 
 function createMemoryStorage() {
   const store = new Map<string, string>();
@@ -72,5 +72,29 @@ describe('identity', () => {
     expect(getIdentity('ROOM1')).toBeNull();
     expect(lastUsedName()).toBe('');
     expect(() => clearIdentity('ROOM1')).not.toThrow();
+  });
+
+  it('keeps the seat key when the same team is saved again without one', () => {
+    setIdentity('abcdef', { teamId: 'mi', name: 'A', key: 'k'.repeat(24) });
+    setIdentity('ABCDEF', { teamId: 'mi', name: 'A' });
+    expect(getIdentity('ABCDEF')?.key).toBe('k'.repeat(24));
+    setIdentity('ABCDEF', { teamId: 'csk', name: 'A' });
+    expect(getIdentity('ABCDEF')?.key).toBeUndefined();
+  });
+});
+
+describe('rejoin links', () => {
+  const key = 'Ab_-'.repeat(6);
+
+  it('builds a room link that carries the seat in the part after #', () => {
+    const link = rejoinLink('abcdef', { teamId: 'rcb', name: 'A', key }, 'https://x.app/room/ABCDEF?tab=squad&team=mi');
+    expect(link).toBe(`https://x.app/room/ABCDEF#seat=rcb.${key}`);
+    expect(rejoinLink('ABCDEF', { teamId: 'rcb', name: 'A' }, 'https://x.app/room/ABCDEF')).toBeNull();
+  });
+
+  it('reads the seat back, and ignores anything else', () => {
+    expect(seatFromHash(`#seat=rcb.${key}`)).toEqual({ teamId: 'rcb', key });
+    expect(seatFromHash('#seat=rcb.short')).toBeNull();
+    expect(seatFromHash('')).toBeNull();
   });
 });

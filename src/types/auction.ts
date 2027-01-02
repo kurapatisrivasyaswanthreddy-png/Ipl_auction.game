@@ -111,6 +111,9 @@ export interface ChatMessage {
   at: number;
 }
 
+/** Secret per-team keys (see server/seats.ts). Stored with the room, never sent to phones. */
+export type SeatKeys = Partial<Record<TeamId, string>>;
+
 export interface AuctionRoom {
   code: string;
   name: string;
@@ -135,6 +138,10 @@ export interface AuctionRoom {
   removed?: string[];
   /** Present once a live auction has been started in this room. */
   live?: LiveAuction;
+  /** Server only: each owned team's seat key. Stripped from every answer. */
+  seatKeys?: SeatKeys;
+  /** Transport only: the key for the team this phone just claimed, in the answer to that phone alone. */
+  seat?: { teamId: TeamId; key: string };
   /** Server clock at response time (transport only, never stored). */
   serverNow?: number;
   /** Increases on every change; lets phones skip re-downloading an unchanged room. */

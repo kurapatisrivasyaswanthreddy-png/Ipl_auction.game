@@ -718,7 +718,7 @@ function Results({
           <h2 className="text-2xl font-extrabold tracking-tight">Auction complete</h2>
         </div>
         <p className="mt-1 text-sm text-muted">
-          {sold.length} {sold.length === 1 ? "player" : "players"} sold for {formatCr(spend)}
+          {sold.length} {sold.length === 1 ? 'player' : 'players'} sold for {formatCr(spend)}
           {top && (
             <>
               {' '}

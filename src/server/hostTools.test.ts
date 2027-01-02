@@ -132,7 +132,7 @@ describe('host tools during the auction', () => {
     expect(room.auctionLog).toEqual([]);
     expect(room.live!.current!.playerId).toBe(onBlock);
     expect(room.live!.queue[0].playerId).toBe(c.playerId);
-    expect(room.messages!.at(-1)!.text).toMatch(/undone/);
+    expect(room.messages![room.messages!.length - 1].text).toMatch(/undone/);
     expect(() => tool(room, 'undoLast', c.playerId, c.startsAt + 400)).toThrow(/no longer the last/);
   });
 

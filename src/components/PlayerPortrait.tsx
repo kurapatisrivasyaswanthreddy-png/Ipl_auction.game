@@ -15,6 +15,8 @@ const COUNTRY_COLORS: Record<string, [string, string]> = {
   Bangladesh: ['#0A6E4F', '#E63946'],
 };
 const FALLBACK: [string, string] = ['#6D28D9', '#22D3EE'];
+/** A third colour per player, so team-mates from one country don't all look alike. */
+const ACCENTS = ['#F472B6', '#22D3EE', '#A3E635', '#A78BFA', '#FB7185', '#34D399', '#FDE047', '#60A5FA'];
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -75,7 +77,9 @@ export function PlayerPortrait({ player, size = 160, className = '', showCredit 
 
 export function AbstractPortrait({ player, size = 160, className = '' }: Omit<Props, 'showCredit'>) {
   const [a, b] = COUNTRY_COLORS[player.country] ?? FALLBACK;
-  const rand = rng(hash(player.id));
+  const seed = hash(player.id);
+  const rand = rng(seed);
+  const c = ACCENTS[seed % ACCENTS.length];
   const id = `pp-${player.id}`;
   const shapes = Array.from({ length: 5 }, (_, i) => {
     const kind = Math.floor(rand() * 3);
@@ -83,7 +87,7 @@ export function AbstractPortrait({ player, size = 160, className = '' }: Omit<Pr
     const y = 10 + rand() * 80;
     const r = 14 + rand() * 30;
     const rot = rand() * 360;
-    const fill = i % 2 ? a : b;
+    const fill = [a, b, c][i % 3];
     const opacity = 0.35 + rand() * 0.4;
     if (kind === 0) return <circle key={i} cx={x} cy={y} r={r} fill={fill} opacity={opacity} />;
     if (kind === 1)
@@ -106,16 +110,17 @@ export function AbstractPortrait({ player, size = 160, className = '' }: Omit<Pr
       </defs>
       <g clipPath={`url(#${id}-clip)`}>
         <rect width="100" height="100" fill={`url(#${id}-bg)`} />
-        <g filter={`url(#${id}-blur)`} style={{ mixBlendMode: 'screen' }}>
+        {/* Blur only on big portraits: long lists of small ones stay cheap on phones. */}
+        <g filter={size >= 80 ? `url(#${id}-blur)` : undefined} style={{ mixBlendMode: 'screen' }}>
           {shapes}
         </g>
-        <rect width="100" height="100" fill="#0b0b14" opacity="0.28" />
-        <text x="50" y="57" textAnchor="middle" fontSize="30" fontWeight="900" fill="white" style={{ letterSpacing: '-1px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+        <rect width="100" height="100" fill="#0b0b14" opacity="0.2" />
+        <text x="50" y={size >= 60 ? 57 : 61} textAnchor="middle" fontSize={size >= 60 ? 30 : 34} fontWeight="900" fill="white" style={{ letterSpacing: '-1px', fontFamily: 'Inter, system-ui, sans-serif' }}>
           {initials(player.name)}
         </text>
-        <text x="50" y="76" textAnchor="middle" fontSize="8" fontWeight="800" fill="white" opacity="0.8" style={{ letterSpacing: '2px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+        {size >= 60 && <text x="50" y="76" textAnchor="middle" fontSize="8" fontWeight="800" fill="white" opacity="0.8" style={{ letterSpacing: '2px', fontFamily: 'Inter, system-ui, sans-serif' }}>
           {player.role}
-        </text>
+        </text>}
       </g>
     </svg>
   );

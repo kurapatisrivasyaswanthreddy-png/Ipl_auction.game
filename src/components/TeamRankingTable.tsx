@@ -21,6 +21,9 @@ const tone = (n: number) => (n >= 0 ? 'text-accent-green' : 'text-red-400');
 const xiPercent = Math.round((1 - BENCH_SHARE) * 100);
 
 /** Every team ranked by the AI models: playing XI first, then the rest of the squad. */
+/** Gold, silver and bronze for the top three. */
+const MEDALS = ['#FFBF24', '#CBD5E1', '#D97706'];
+
 export function TeamRankingTable({ room, onViewTeam }: TeamRankingTableProps) {
   const rows = useMemo(() => rankByModel(room), [room]);
   if (!rows.length) return null;
@@ -76,11 +79,14 @@ function TeamRow({ row: r, room, onViewTeam }: { row: MlTeam; room: AuctionRoom;
   const cash = r.participant.purseAdjustmentCr ?? 0;
   const stats = getTeamStats([...r.xi, ...r.bench], room.purseCr, cash);
   const firsts = r.votes.filter((v) => v === r.rank).length;
+  const medal = r.rank !== null && r.rank <= 3 ? MEDALS[r.rank - 1] : null;
   return (
-    <li>
+    <li style={medal ? { background: `linear-gradient(90deg, ${medal}22, transparent 45%)` } : undefined}>
       <details className="group">
         <summary className={`${COLUMNS} cursor-pointer list-none px-3 py-3 text-sm hover:bg-card sm:px-5 [&::-webkit-details-marker]:hidden`}>
-          <span className="text-base font-black tabular-nums text-muted">{r.rank ?? '–'}</span>
+          <span className="text-base font-black tabular-nums" style={{ color: medal ?? '#92929F' }}>
+            {r.rank ?? '–'}
+          </span>
           <TeamLogo team={r.team} size="sm" />
           <span className="min-w-0">
             <span className="block truncate font-bold">

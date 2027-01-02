@@ -105,7 +105,9 @@ export function updateSeats(before: AuctionRoom, after: AuctionRoom, cmd: RoomCo
   };
   if (cmd.type === 'join' && owned(cmd.teamId)) {
     const wasOpen = isClaimable(before.participants.find((x) => x.teamId === cmd.teamId)?.ownerName ?? '');
-    if (wasOpen || !keys[cmd.teamId]) keys[cmd.teamId] = newSeatKey();
+    // Use the phone's own key when it sent one. If this answer gets lost on a bad
+    // connection, the phone can join again and is still recognised as the owner.
+    if (wasOpen || !keys[cmd.teamId]) keys[cmd.teamId] = isSeatKey(cmd.key) ? cmd.key : newSeatKey();
     seat = { teamId: cmd.teamId, key: keys[cmd.teamId]! };
   } else if (cmd.type !== 'reset' && cmd.type !== 'join' && 'actor' in cmd && cmd.actor && owned(cmd.actor.teamId) && !keys[cmd.actor.teamId]) {
     keys[cmd.actor.teamId] = newSeatKey();

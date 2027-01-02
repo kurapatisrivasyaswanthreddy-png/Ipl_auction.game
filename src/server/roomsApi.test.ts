@@ -168,6 +168,18 @@ describe('POST /api/rooms/:code/commands', () => {
     expect(res.body.error).toBe('The room is busy. Try again.');
   });
 
+  it('lets a phone join again when the first answer was lost', async () => {
+    const { store } = memoryStore();
+    const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: 'T', hostName: 'Srivas', teamId: 'rr' });
+    const join = { type: 'join', teamId: 'csk', name: 'Ravi', key: 'phone-key-1234567890' };
+    await call(store, 'POST', `/api/rooms/${room.code}/commands`, join); // this answer never arrives
+    const again = await call(store, 'POST', `/api/rooms/${room.code}/commands`, join);
+    expect(again.status).toBe(200);
+    expect(again.body.seat).toEqual({ teamId: 'csk', key: join.key });
+    const other = await call(store, 'POST', `/api/rooms/${room.code}/commands`, { ...join, key: 'other-key-1234567890' });
+    expect(other.status).toBe(409);
+  });
+
   it('keeps two simultaneous joins from overwriting each other', async () => {
     const { store } = memoryStore();
     const { body: room } = await call(store, 'POST', '/api/rooms', { kind: 'create', roomName: '', hostName: 'Host', teamId: 'mi' });

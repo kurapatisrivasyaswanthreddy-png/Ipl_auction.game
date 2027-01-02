@@ -2,9 +2,10 @@ import photos from './generated/player-photos.json';
 
 /**
  * Freely licensed player photos from Wikimedia Commons, by player id
- * (339 of 809 players). Matched by ID, not by name: Cricsheet ID ->
+ * (356 of 809 players). Matched by ID, not by name: Cricsheet ID ->
  * ESPNcricinfo ID -> Wikidata -> the Wikidata image. Only CC0, CC BY,
- * CC BY-SA and public domain. Every photo shows its credit and licence with
+ * CC BY-SA, public domain, and 17 photos from Indian government offices
+ * under GODL-India (free reuse, commercial too, with attribution). Every photo shows its credit and licence with
  * a link to its Commons page, and all of them are listed on /credits.
  * Players without one get an abstract portrait (components/PlayerPortrait.tsx).
  */

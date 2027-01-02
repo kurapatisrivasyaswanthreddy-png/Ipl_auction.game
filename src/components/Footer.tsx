@@ -26,7 +26,7 @@ export function Footer() {
           <a href="https://cricsheet.org" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white hover:underline">
             Cricsheet
           </a>{' '}
-          (ODC-BY 1.0). Player photos from Wikimedia Commons under free licences:{' '}
+          (ODC-BY 1.0). Player photos from Wikimedia Commons under open licences:{' '}
           <Link to="/credits" className="underline-offset-2 hover:text-white hover:underline">
             photo credits
           </Link>

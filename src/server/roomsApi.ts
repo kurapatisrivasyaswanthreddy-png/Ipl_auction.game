@@ -22,7 +22,7 @@ import {
   settleRoom,
   type RoomCommand,
 } from './roomOps';
-import { checkSeat, publicRoom, seatHost, updateSeats, type Seat } from './seats';
+import { checkSeat, isKickedPhone, publicRoom, seatHost, updateSeats, type Seat } from './seats';
 
 export interface StoredRoom {
   room: AuctionRoom;
@@ -122,13 +122,15 @@ export async function handleRoomsRequest(req: Request, store: RoomStore): Promis
     // POST /api/rooms/:code/commands
     if (parts.length === 2 && parts[1] === 'commands') {
       if (req.method !== 'POST') return error('Method not allowed', 405);
-      const cmd = (await readBody(req)) as unknown as RoomCommand;
+      let cmd = (await readBody(req)) as unknown as RoomCommand;
       // Optimistic concurrency: retry if another player changed the room meanwhile.
       for (let attempt = 0; attempt < 5; attempt++) {
         const stored = await load(store, code);
         if (!stored) return error(`No room found with code ${code}`, 404);
         // Demo rooms are shared playgrounds where anyone acts for any team.
         const seed = isSeedRoom(code);
+        // A phone the host kicked asks to come back instead of joining.
+        if (!seed && cmd.type === 'join' && isKickedPhone(stored.room, cmd.key)) cmd = { type: 'requestJoin', teamId: cmd.teamId, name: cmd.name, key: cmd.key };
         if (!seed) {
           checkSeat(stored.room, cmd);
           authorizeCommand(stored.room, cmd);

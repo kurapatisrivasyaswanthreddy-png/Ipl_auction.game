@@ -37,7 +37,8 @@ export function setIdentity(code: string, identity: RoomIdentity): void {
   try {
     const all = readAll();
     const old = all[code.toUpperCase()];
-    const key = identity.key ?? (old?.teamId === identity.teamId ? old.key : undefined);
+    // The key belongs to this phone; an accepted join request hands it a new team under the same key.
+    const key = identity.key ?? old?.key;
     all[code.toUpperCase()] = key ? { ...identity, key } : { teamId: identity.teamId, name: identity.name };
     localStorage.setItem(KEY, JSON.stringify(all));
     localStorage.setItem(NAME_KEY, identity.name);
@@ -83,4 +84,64 @@ export function rejoinLink(code: string, identity: RoomIdentity, href = window.l
 export function seatFromHash(hash: string): { teamId: TeamId; key: string } | null {
   const m = SEAT_HASH.exec(hash);
   return m ? { teamId: m[1] as TeamId, key: m[2] } : null;
+}
+
+// ---------- this phone's key and join requests ----------
+
+const PHONE_KEY = 'auction-arena.phoneKeys.v1';
+const PENDING_KEY = 'auction-arena.pendingJoins.v1';
+
+function readMap<T>(key: string): Record<string, T> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, T>) : {};
+  } catch {
+    return {};
+  }
+}
+function writeMap<T>(key: string, map: Record<string, T>) {
+  try {
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+function randomKey(): string {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * The key this phone shows the server in a room: its seat key, or a random one
+ * of its own before it has a seat. If the host accepts this phone's request
+ * to come back, the server gives it the team under this key.
+ */
+export function phoneKey(code: string): string {
+  const mine = getIdentity(code)?.key;
+  if (mine) return mine;
+  const all = readMap<string>(PHONE_KEY);
+  const c = code.toUpperCase();
+  if (!all[c]) {
+    all[c] = randomKey();
+    writeMap(PHONE_KEY, all);
+  }
+  return all[c];
+}
+
+export interface PendingJoin {
+  teamId: TeamId;
+  name: string;
+}
+
+export const getPendingJoin = (code: string): PendingJoin | null => readMap<PendingJoin>(PENDING_KEY)[code.toUpperCase()] ?? null;
+
+export function setPendingJoin(code: string, pending: PendingJoin | null): void {
+  const all = readMap<PendingJoin>(PENDING_KEY);
+  if (pending) all[code.toUpperCase()] = pending;
+  else delete all[code.toUpperCase()];
+  writeMap(PENDING_KEY, all);
 }

@@ -35,12 +35,18 @@ export const isSeatKey = (key: unknown): key is string => typeof key === 'string
 
 /** The room as other phones may see it: without anyone's key. */
 export function publicRoom(room: AuctionRoom): AuctionRoom {
-  if (!room.seatKeys) return room;
-  const { seatKeys: _hidden, ...rest } = room;
+  if (!room.seatKeys && !room.bannedKeys && !room.requestKeys) return room;
+  const { seatKeys: _keys, bannedKeys: _banned, requestKeys: _requests, ...rest } = room;
   return rest;
 }
 
+/** At most this many kicked phones are remembered per room. */
+const MAX_BANNED = 50;
+
 const teamName = (teamId: TeamId) => teamId.toUpperCase();
+
+/** A phone the host kicked, whatever name or team it now picks. */
+export const isKickedPhone = (room: AuctionRoom, key: unknown) => isSeatKey(key) && !!room.bannedKeys?.includes(key);
 
 /** Throws 403 when a command for a team with a key doesn't carry that key. */
 export function checkSeat(room: AuctionRoom, cmd: RoomCommand): void {
@@ -74,7 +80,23 @@ export function checkSeat(room: AuctionRoom, cmd: RoomCommand): void {
  */
 export function updateSeats(before: AuctionRoom, after: AuctionRoom, cmd: RoomCommand): { room: AuctionRoom; seat?: Seat } {
   const keys: SeatKeys = { ...(before.seatKeys ?? {}) };
+  let banned = before.bannedKeys ?? [];
+  if (cmd.type === 'removePlayer' && keys[cmd.teamId]) banned = [...banned, keys[cmd.teamId]!].slice(-MAX_BANNED);
   for (const p of after.participants) if (isClaimable(p.ownerName)) delete keys[p.teamId];
+
+  // Join requests: remember which phone asked, so an accepted player's own phone gets the team.
+  const requestKeys: Record<string, string> = { ...(before.requestKeys ?? {}) };
+  const newRequest = (after.lastRequestId ?? 0) > (before.lastRequestId ?? 0) ? after.joinRequests?.find((r) => r.id === after.lastRequestId) : undefined;
+  if (newRequest && (cmd.type === 'join' || cmd.type === 'requestJoin') && isSeatKey(cmd.key)) requestKeys[newRequest.id] = cmd.key;
+  if (cmd.type === 'answerJoin' && cmd.accept === true) {
+    const req = before.joinRequests?.find((r) => r.id === Number(cmd.requestId));
+    const key = req && requestKeys[req.id];
+    if (req && key) {
+      keys[req.teamId] = key;
+      banned = banned.filter((k) => k !== key);
+    }
+  }
+  for (const id of Object.keys(requestKeys)) if (!after.joinRequests?.some((r) => String(r.id) === id)) delete requestKeys[id];
 
   let seat: Seat | undefined;
   const owned = (teamId: TeamId) => {
@@ -93,6 +115,10 @@ export function updateSeats(before: AuctionRoom, after: AuctionRoom, cmd: RoomCo
   const room = { ...after };
   if (Object.keys(keys).length) room.seatKeys = keys;
   else delete room.seatKeys;
+  if (banned.length) room.bannedKeys = banned;
+  else delete room.bannedKeys;
+  if (Object.keys(requestKeys).length) room.requestKeys = requestKeys;
+  else delete room.requestKeys;
   return { room, seat };
 }
 

@@ -68,6 +68,10 @@ export type RoomCommand =
   | { type: 'undoLast'; actor: Actor; playerId: string }
   /** Back to the lobby with the same people, for another auction. */
   | { type: 'playAgain'; actor: Actor }
+  /** A kicked player asks to come back (the server turns their join into this). */
+  | { type: 'requestJoin'; teamId: TeamId; name: string; key?: string }
+  /** Host only: let a kicked player back in, or not. */
+  | { type: 'answerJoin'; actor: Actor; requestId: number; accept: boolean }
   | { type: 'reset' };
 
 export interface CreateRoomInput {
@@ -222,6 +226,17 @@ function removePlayer(room: AuctionRoom, teamId: TeamId, name: string, iso: stri
   }
 }
 
+const MAX_JOIN_REQUESTS = 10;
+
+/** Adds (or refreshes) a kicked player's request to come back. */
+function addJoinRequest(room: AuctionRoom, teamId: TeamId, name: string, now: number): void {
+  const others = (room.joinRequests ?? []).filter((r) => r.name.toLowerCase() !== name.toLowerCase());
+  if (others.length >= MAX_JOIN_REQUESTS) throw new RoomError('The host has too many requests to answer. Try again later.', 429);
+  const id = Math.max(0, ...(room.joinRequests ?? []).map((r) => r.id), room.lastRequestId ?? 0) + 1;
+  room.lastRequestId = id;
+  room.joinRequests = [...others, { id, name, teamId, at: now }];
+}
+
 /**
  * Shared rooms: XIs and trades may only be changed by the team they belong to.
  * The demo room and browser-only rooms are single-player playgrounds where one
@@ -371,10 +386,40 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
         const short = TEAMS.find((t) => t.id === cmd.teamId)?.shortName ?? cmd.teamId;
         throw new RoomError(`${short} is already taken by ${p.ownerName}. Pick another franchise.`, 409);
       }
-      if (!sameName && wasRemoved(next, name)) throw new RoomError('The host removed you from this room', 403);
+      // Kicked before: the host decides whether they come back.
+      if (!sameName && wasRemoved(next, name)) {
+        addJoinRequest(next, cmd.teamId, name, t);
+        break;
+      }
       if (!sameName && next.locked) throw new RoomError('The host has locked this room', 403);
       if (!sameName && !isJoinable(next, p)) throw new RoomError('This mini auction started without that team. Take over an AI team instead.', 409);
       p.ownerName = name;
+      break;
+    }
+
+    case 'requestJoin': {
+      const name = cleanName(cmd.name, 'your name');
+      if (!next.participants.some((x) => x.teamId === cmd.teamId)) throw new RoomError('That franchise is not in this room');
+      addJoinRequest(next, cmd.teamId, name, t);
+      break;
+    }
+
+    case 'answerJoin': {
+      requireHost(next, cmd.actor);
+      const req = next.joinRequests?.find((r) => r.id === Number(cmd.requestId));
+      if (!req) throw new RoomError('That request is no longer open', 409);
+      if (cmd.accept === true) {
+        const p = next.participants.find((x) => x.teamId === req.teamId)!;
+        if (!isClaimable(p.ownerName)) {
+          const short = TEAMS.find((x) => x.id === req.teamId)?.shortName ?? req.teamId;
+          throw new RoomError(`${short} is taken now. Decline, and ask ${req.name} to pick another team.`, 409);
+        }
+        p.ownerName = req.name;
+        next.removed = next.removed?.filter((n) => n !== req.name.toLowerCase());
+        if (!next.removed?.length) delete next.removed;
+      }
+      next.joinRequests = next.joinRequests!.filter((r) => r.id !== req.id);
+      if (!next.joinRequests.length) delete next.joinRequests;
       break;
     }
 

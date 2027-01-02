@@ -1,4 +1,4 @@
-import { Bot, Gavel, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Trophy, Undo2, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Gavel, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Trophy, Undo2, UserX, Users, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
@@ -14,7 +14,7 @@ import { bidStatus, DEFAULT_TIMER_SEC, EXTRA_TIME_SEC, lastResultText, POOL_OPTI
 import { withAiBids } from '../server/aiBidder';
 import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
 import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
-import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
+import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, SHARED_ROOMS, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import type { TeamId } from '../types/team';
 import { AuctionStage } from './AuctionStage';
@@ -22,6 +22,7 @@ import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
 import { RankingsBoard } from './RankingsBoard';
 import { ReactionBar } from './RoomChat';
+import { openRoomPeople } from './RoomPeople';
 import { ShareResult } from './ShareResult';
 import { TeamLogo } from './TeamLogo';
 
@@ -317,6 +318,11 @@ function HostControls({
         ) : (
           <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => act('pauseAuction')}>
             <Pause size={16} /> Pause
+          </button>
+        )}
+        {SHARED_ROOMS && (
+          <button type="button" className="btn-secondary" onClick={openRoomPeople}>
+            <UserX size={16} /> Kick a player
           </button>
         )}
         {confirmStop ? (

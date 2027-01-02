@@ -14,7 +14,7 @@ import {
   type TradeAction,
 } from '../server/roomOps';
 import { syncServerClock } from '../lib/serverClock';
-import { getIdentity, setIdentity } from '../lib/identity';
+import { getIdentity, phoneKey, setIdentity } from '../lib/identity';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import type { TeamId } from '../types/team';
 
@@ -136,9 +136,10 @@ async function api<T>(path: string, init?: RequestInit): Promise<{ status: numbe
 
 /** Adds this phone's seat key to a command for its own team. */
 function withSeatKey(code: string, cmd: RoomCommand): RoomCommand {
+  // Joining: always show this phone's key, so a kicked phone's join goes to the host as a request.
+  if (cmd.type === 'join') return cmd.key ? cmd : { ...cmd, key: phoneKey(code) };
   const mine = getIdentity(code);
   if (!mine?.key) return cmd;
-  if (cmd.type === 'join') return cmd.teamId === mine.teamId && !cmd.key ? { ...cmd, key: mine.key } : cmd;
   if ('actor' in cmd && cmd.actor && cmd.actor.teamId === mine.teamId && !cmd.actor.key) return { ...cmd, actor: { ...cmd.actor, key: mine.key } } as RoomCommand;
   return cmd;
 }
@@ -287,6 +288,11 @@ export function sayInRoom(code: string, actor: Actor, text: string): Promise<Auc
 /** Host only: takes a player out of the room. They can't join again under that name. */
 export function removePlayer(code: string, actor: Actor, teamId: TeamId, name: string): Promise<AuctionRoom> {
   return be().command(code, { type: 'removePlayer', actor, teamId, name });
+}
+
+/** Host only: lets a kicked player back in (into the team they asked for), or not. */
+export function answerJoinRequest(code: string, actor: Actor, requestId: number, accept: boolean): Promise<AuctionRoom> {
+  return be().command(code, { type: 'answerJoin', actor, requestId, accept });
 }
 
 /** Host only: a locked room lets nobody new in. */

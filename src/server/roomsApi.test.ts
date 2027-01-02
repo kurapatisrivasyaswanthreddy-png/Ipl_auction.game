@@ -276,7 +276,43 @@ describe('seat keys', () => {
     expect((await send({ type: 'join', teamId: 'csk', name: 'Friend' })).status).toBe(409);
     await send({ type: 'removePlayer', actor: host, teamId: 'csk', name: 'Friend' });
     await send({ type: 'lockRoom', actor: host, locked: false });
-    expect((await send({ type: 'join', teamId: 'csk', name: 'Friend' })).status).toBe(403);
+    const back = await send({ type: 'join', teamId: 'csk', name: 'Friend' });
+    expect(back.body.participants.find((p: { teamId: string }) => p.teamId === 'csk').ownerName).toBe('');
+    expect(back.body.joinRequests).toHaveLength(1);
+  });
+
+  it('turns a kicked phone\'s join into a request, and gives it the team when the host accepts', async () => {
+    const { data, room, store, send, host, friend } = await setup();
+    await send({ type: 'removePlayer', actor: host, teamId: 'csk', name: 'Friend' });
+    // New name, other team, same phone: still a request, not a join.
+    const asked = await send({ type: 'join', teamId: 'rcb', name: 'Totally New', key: friend.key });
+    expect(asked.status).toBe(200);
+    expect(asked.body.participants.find((p: { teamId: string }) => p.teamId === 'rcb').ownerName).toBe('');
+    expect(asked.body.joinRequests).toMatchObject([{ name: 'Totally New', teamId: 'rcb' }]);
+    expect(asked.body.seat).toBeUndefined();
+    const seen = await call(store, 'GET', `/api/rooms/${room.code}`);
+    expect(seen.body.bannedKeys).toBeUndefined();
+    expect(seen.body.requestKeys).toBeUndefined();
+
+    const id = asked.body.joinRequests[0].id;
+    const ok = await send({ type: 'answerJoin', actor: host, requestId: id, accept: true });
+    expect(ok.status).toBe(200);
+    const stored = data.get(room.code)!.room;
+    // The phone that asked now owns RCB with the key it already has.
+    expect(stored.seatKeys?.rcb).toBe(friend.key);
+    expect(stored.bannedKeys).toBeUndefined();
+    expect(stored.requestKeys).toBeUndefined();
+    expect((await send({ type: 'say', actor: { teamId: 'rcb', name: 'Totally New', key: friend.key }, text: 'thanks!' })).status).toBe(200);
+  });
+
+  it('keeps a declined phone out', async () => {
+    const { send, host, friend } = await setup();
+    await send({ type: 'removePlayer', actor: host, teamId: 'csk', name: 'Friend' });
+    const asked = await send({ type: 'join', teamId: 'rcb', name: 'X', key: friend.key });
+    await send({ type: 'answerJoin', actor: host, requestId: asked.body.joinRequests[0].id, accept: false });
+    const again = await send({ type: 'join', teamId: 'kkr', name: 'Y', key: friend.key });
+    expect(again.body.participants.find((p: { teamId: string }) => p.teamId === 'kkr').ownerName).toBe('');
+    expect(again.body.joinRequests).toHaveLength(1);
   });
 
   it('drops the key when a team is freed, and gives the next owner a new one', async () => {

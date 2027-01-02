@@ -19,7 +19,8 @@ import { TeamSwitcher } from '../components/TeamSwitcher';
 import { TradeWindow } from '../components/TradeWindow';
 import { getTeam, isTeamId } from '../data/teams';
 import { useAuctionRoom } from '../hooks/useAuctionRoom';
-import { getIdentity, seatFromHash, setIdentity, type RoomIdentity } from '../lib/identity';
+import { getIdentity, getPendingJoin, phoneKey, seatFromHash, setIdentity, setPendingJoin, type RoomIdentity } from '../lib/identity';
+import { JoinRequests } from '../components/JoinRequests';
 import { RejoinLinkButton } from '../components/RejoinLinkButton';
 import { wasRemoved } from '../server/owners';
 import { isSeedRoom, resetRoom, SHARED_ROOMS } from '../services/auctionService';
@@ -51,6 +52,12 @@ export function AuctionRoomPage() {
     );
 
   return <RoomDashboard key={state.room.code} room={state.room} onRoomChange={setRoom} onRefresh={refresh} />;
+}
+
+/** This phone is waiting for the host to answer its request to come back. */
+function askedToComeBack(room: AuctionRoom): boolean {
+  const pending = getPendingJoin(room.code);
+  return !!pending && !!room.joinRequests?.some((r) => r.name.toLowerCase() === pending.name.toLowerCase());
 }
 
 /**
@@ -96,6 +103,23 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
     room.participants.some((p) => p.teamId === identity.teamId && p.ownerName.trim().toLowerCase() === identity.name.toLowerCase())
       ? identity
       : null;
+  // Asked to come back after a kick: take the team once the host accepts, or say they declined.
+  const [declined, setDeclined] = useState(false);
+  useEffect(() => {
+    if (me) return;
+    const pending = getPendingJoin(room.code);
+    if (!pending) return;
+    if (room.joinRequests?.some((r) => r.name.toLowerCase() === pending.name.toLowerCase())) return;
+    setPendingJoin(room.code, null);
+    const p = room.participants.find((x) => x.teamId === pending.teamId);
+    if (p && p.ownerName.toLowerCase() === pending.name.toLowerCase()) {
+      const back = { teamId: pending.teamId, name: p.ownerName, key: phoneKey(room.code) };
+      setIdentity(room.code, back);
+      setMe(back);
+      setDeclined(false);
+    } else setDeclined(true);
+  }, [room, me]);
+
   // Finished auction: people open the link to see the results, so joining waits behind a button.
   const finished = room.status === 'completed';
   const [joining, setJoining] = useState(false);
@@ -200,9 +224,9 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           </p>
         )}
 
-        {!me && identity && wasRemoved(room, identity.name) && (
+        {!me && !askedToComeBack(room) && (declined || (identity && wasRemoved(room, identity.name))) && (
           <p className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300" role="alert">
-            The host removed you from this room.
+            {declined ? 'The host said no this time. You can still watch, or ask again.' : 'The host removed you from this room. Pick a team below to ask to come back.'}
           </p>
         )}
 
@@ -216,6 +240,10 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
                 const next = new URLSearchParams(params);
                 next.set('team', joined.teamId);
                 setParams(next, { replace: true });
+              }}
+              onAsked={(updated) => {
+                setDeclined(false);
+                onRoomChange(updated);
               }}
               onWatch={() => {
                 setWatching(true);
@@ -237,6 +265,12 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
         {SHARED_ROOMS && !seed && me && (
           <div className="mt-5">
             <InviteCard code={room.code} roomName={room.name} finished={finished} compact={room.live?.state === 'running' || room.live?.state === 'paused'} />
+          </div>
+        )}
+
+        {SHARED_ROOMS && !seed && me && me.teamId === room.hostTeamId && !!room.joinRequests?.length && (
+          <div className="mt-3">
+            <JoinRequests room={room} me={me} onRoomChange={onRoomChange} />
           </div>
         )}
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearIdentity, getIdentity, lastUsedName, rejoinLink, seatFromHash, setIdentity } from './identity';
+import { clearIdentity, getIdentity, lastUsedName, phoneKey, rejoinLink, seatFromHash, setIdentity } from './identity';
 
 function createMemoryStorage() {
   const store = new Map<string, string>();
@@ -74,12 +74,21 @@ describe('identity', () => {
     expect(() => clearIdentity('ROOM1')).not.toThrow();
   });
 
-  it('keeps the seat key when the same team is saved again without one', () => {
+  it("keeps this phone's key when saved again without one", () => {
     setIdentity('abcdef', { teamId: 'mi', name: 'A', key: 'k'.repeat(24) });
     setIdentity('ABCDEF', { teamId: 'mi', name: 'A' });
     expect(getIdentity('ABCDEF')?.key).toBe('k'.repeat(24));
     setIdentity('ABCDEF', { teamId: 'csk', name: 'A' });
-    expect(getIdentity('ABCDEF')?.key).toBeUndefined();
+    expect(getIdentity('ABCDEF')?.key).toBe('k'.repeat(24));
+  });
+
+  it('gives a phone without a seat one steady key of its own per room', () => {
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => a.fill(7) });
+    const k = phoneKey('abcdef');
+    expect(k).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(phoneKey('ABCDEF')).toBe(k);
+    setIdentity('ABCDEF', { teamId: 'mi', name: 'A', key: 'z'.repeat(24) });
+    expect(phoneKey('ABCDEF')).toBe('z'.repeat(24));
   });
 });
 

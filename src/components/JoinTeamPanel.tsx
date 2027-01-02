@@ -1,7 +1,7 @@
-import { Eye, Loader2, LogIn } from 'lucide-react';
+import { Eye, Hourglass, Loader2, LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getTeam } from '../data/teams';
-import { lastUsedName, setIdentity, type RoomIdentity } from '../lib/identity';
+import { getPendingJoin, lastUsedName, setIdentity, setPendingJoin, type RoomIdentity } from '../lib/identity';
 import { isClaimable, isJoinable } from '../server/owners';
 import { joinRoom } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
@@ -11,11 +11,13 @@ import { TeamLogo } from './TeamLogo';
 interface JoinTeamPanelProps {
   room: AuctionRoom;
   onJoined: (room: AuctionRoom, me: RoomIdentity) => void;
+  /** A kicked player's join went to the host as a request. */
+  onAsked: (room: AuctionRoom) => void;
   onWatch: () => void;
 }
 
 /** Shown to someone who opens a room they haven't joined: name + pick a franchise. */
-export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
+export function JoinTeamPanel({ room, onJoined, onAsked, onWatch }: JoinTeamPanelProps) {
   const [name, setName] = useState(lastUsedName);
   const [teamId, setTeamId] = useState<TeamId | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +36,14 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
     setError(null);
     try {
       const updated = await joinRoom(room.code, teamId, name.trim());
+      const clean = name.trim().replace(/\s+/g, ' ').toLowerCase();
+      const request = updated.joinRequests?.find((r) => r.name.toLowerCase() === clean);
+      if (request && updated.participants.find((p) => p.teamId === teamId)?.ownerName.toLowerCase() !== clean) {
+        setPendingJoin(room.code, { teamId, name: request.name });
+        setBusy(false);
+        onAsked(updated);
+        return;
+      }
       // Use the name as the server saved it (it tidies spaces), or we'd not be recognised as the owner.
       const saved = updated.participants.find((p) => p.teamId === teamId)?.ownerName;
       const me = { teamId, name: saved || name.trim() };
@@ -43,6 +53,23 @@ export function JoinTeamPanel({ room, onJoined, onWatch }: JoinTeamPanelProps) {
       setError(err instanceof Error ? err.message : 'Could not join. Try again.');
       setBusy(false);
     }
+  }
+
+  const pending = getPendingJoin(room.code);
+  if (pending && room.joinRequests?.some((r) => r.name.toLowerCase() === pending.name.toLowerCase())) {
+    return (
+      <section className="panel border-accent-yellow/40 p-4 sm:p-6" aria-live="polite">
+        <p className="flex items-center gap-2 text-lg font-extrabold">
+          <Hourglass size={18} className="text-accent-yellow" /> Waiting for the host
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          The host removed you earlier, so they decide whether you come back. You asked for {getTeam(pending.teamId).shortName} as {pending.name}. This page updates by itself.
+        </p>
+        <button type="button" className="btn-ghost mt-3" onClick={onWatch}>
+          <Eye size={16} /> Watch meanwhile
+        </button>
+      </section>
+    );
   }
 
   return (

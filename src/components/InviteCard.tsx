@@ -6,10 +6,12 @@ interface InviteCardProps {
   roomName: string;
   /** The auction is over: the link now shares the results. */
   finished?: boolean;
+  /** One slim row, so the auction itself stays near the top while it runs. */
+  compact?: boolean;
 }
 
 /** Room code + one-tap sharing of the invite link. */
-export function InviteCard({ code, roomName, finished = false }: InviteCardProps) {
+export function InviteCard({ code, roomName, finished = false, compact = false }: InviteCardProps) {
   const link = `${window.location.origin}/room/${code}`;
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -33,6 +35,20 @@ export function InviteCard({ code, roomName, finished = false }: InviteCardProps
     } catch {
       // Share sheet closed or unavailable: nothing to do.
     }
+  }
+
+  if (compact) {
+    return (
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface/60 px-4 py-2 backdrop-blur" aria-label="Invite friends">
+        <p className="text-sm text-muted">
+          Room <span className="font-mono font-bold tracking-widest text-white">{code}</span>
+        </p>
+        <button type="button" className="btn-ghost min-h-[36px] !px-2 text-xs" onClick={() => (canShare ? share() : copy(link, 'link'))}>
+          {copied === 'link' ? <Check size={14} /> : canShare ? <Share2 size={14} /> : <Copy size={14} />}
+          {copied === 'link' ? 'Copied' : 'Invite'}
+        </button>
+      </section>
+    );
   }
 
   return (

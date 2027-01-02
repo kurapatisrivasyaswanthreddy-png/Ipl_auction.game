@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, createEmptyRoom, type RoomCommand } from '../server/roomOps';
 import type { AuctionRoom } from '../types/auction';
-import { BURST_LIMIT, BURST_MS, cleanMessage, isReaction, MAX_MESSAGE_LENGTH, MAX_MESSAGES, messagesAfter } from './chat';
+import { BURST_LIMIT, BURST_MS, cleanMessage, COMBO_MS, isReaction, MAX_MESSAGE_LENGTH, MAX_MESSAGES, messagesAfter, reactionCombo } from './chat';
 
 const T0 = 1_800_000_000_000;
 const host = { teamId: 'rr' as const, name: 'srivas' };
@@ -49,3 +49,19 @@ describe('room chat', () => {
     expect(cleanMessage(42)).toBe('');
   });
 });
+
+describe('reaction combos', () => {
+  const r = (id: number, teamId: 'mi' | 'csk' | 'rcb', text: string, at: number) => ({ id, teamId, name: teamId, text, at });
+
+  it('shows the emoji the room is piling on, with how many sent it', () => {
+    const msgs = [r(1, 'mi', '🔥', T0), r(2, 'csk', '🔥', T0 + 500), r(3, 'rcb', '😂', T0 + 600), r(4, 'mi', '🔥', T0 + 900), r(5, 'csk', 'nice', T0 + 950)];
+    expect(reactionCombo(msgs, T0 + 1000)).toEqual({ emoji: '🔥', count: 3, senders: 2 });
+  });
+
+  it('needs three of a kind, recent enough', () => {
+    const msgs = [r(1, 'mi', '🏏', T0), r(2, 'csk', '🏏', T0), r(3, 'rcb', '🏏', T0)];
+    expect(reactionCombo(msgs.slice(0, 2), T0)).toBeNull();
+    expect(reactionCombo(msgs, T0 + COMBO_MS + 1)).toBeNull();
+  });
+});
+

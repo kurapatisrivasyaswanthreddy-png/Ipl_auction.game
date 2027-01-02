@@ -1,6 +1,7 @@
 import { createBrowserRouter, createMemoryRouter, RouterProvider, type RouteObject } from 'react-router-dom';
 import { MainLayout } from './layouts/MainLayout';
 import { AuctionRoomPage } from './pages/AuctionRoomPage';
+import { CreditsPage } from './pages/CreditsPage';
 import { HomePage } from './pages/HomePage';
 import { JoinRoomPage } from './pages/JoinRoomPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -13,6 +14,7 @@ const routes: RouteObject[] = [
       { path: '/join', element: <JoinRoomPage /> },
       { path: '/create', element: <JoinRoomPage /> },
       { path: '/room/:code', element: <AuctionRoomPage /> },
+      { path: '/credits', element: <CreditsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

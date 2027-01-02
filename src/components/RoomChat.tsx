@@ -1,13 +1,16 @@
 import { Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getTeam } from '../data/teams';
-import { cleanMessage, isReaction, lastMessageId, MAX_MESSAGE_LENGTH, messagesAfter, REACTIONS } from '../lib/chat';
+import { cleanMessage, isReaction, lastMessageId, MAX_MESSAGE_LENGTH, messagesAfter, REACTIONS, reactionCombo } from '../lib/chat';
+import { serverNow } from '../lib/serverClock';
+import { reactionPop } from '../lib/sound';
 import type { RoomIdentity } from '../lib/identity';
 import { sayInRoom } from '../services/auctionService';
 import type { AuctionRoom, ChatMessage } from '../types/auction';
 
 const SHOW_MS = 5000;
 const FLOAT_MS = 2800;
+const COMBO_SHOW_MS = 2200;
 
 interface RoomChatProps {
   room: AuctionRoom;
@@ -36,7 +39,7 @@ export function ReactionBar({ room, me, onRoomChange }: RoomChatProps & { me: Ro
   if (room.chatOff && me.teamId !== room.hostTeamId) return null;
   return (
     <div>
-      <div className="flex justify-between gap-1 sm:justify-start sm:gap-2" role="group" aria-label="Send a reaction">
+      <div className="flex justify-between gap-0.5 sm:justify-start sm:gap-2" role="group" aria-label="Send a reaction">
         {REACTIONS.map((emoji) => (
           <button
             key={emoji}
@@ -44,7 +47,7 @@ export function ReactionBar({ room, me, onRoomChange }: RoomChatProps & { me: Ro
             aria-label={`React ${emoji}`}
             aria-disabled={busy}
             onClick={() => !busy && react(emoji)}
-            className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-ink/40 text-xl transition-transform hover:bg-card active:scale-90"
+            className="grid h-11 w-10 place-items-center rounded-xl border border-line bg-ink/40 text-xl transition-transform hover:bg-card active:scale-90 sm:w-11"
           >
             {emoji}
           </button>
@@ -63,6 +66,7 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
   const [readUpTo, setReadUpTo] = useState(newest);
   const [popups, setPopups] = useState<ChatMessage[]>([]);
   const [floats, setFloats] = useState<ChatMessage[]>([]);
+  const [combo, setCombo] = useState<{ emoji: string; count: number; senders: number; id: number } | null>(null);
   // Messages from before this screen opened are history, not news.
   const shownUpTo = useRef(newest);
   const timers = useRef<number[]>([]);
@@ -79,7 +83,14 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
       set((old) => [...old, ...list].slice(-max));
       timers.current.push(window.setTimeout(() => set((old) => old.filter((m) => !ids.has(m.id))), ms));
     };
-    show(news.filter((m) => isReaction(m.text)), setFloats, 12, FLOAT_MS);
+    const reactions = news.filter((m) => isReaction(m.text));
+    show(reactions, setFloats, 12, FLOAT_MS);
+    if (reactions.some((m) => m.teamId !== me?.teamId)) reactionPop();
+    const c = reactions.length ? reactionCombo(room.messages ?? [], serverNow()) : null;
+    if (c) {
+      setCombo({ ...c, id: newest });
+      timers.current.push(window.setTimeout(() => setCombo((old) => (old?.id === newest ? null : old)), COMBO_SHOW_MS));
+    }
     show(news.filter((m) => !isReaction(m.text) && m.teamId !== me?.teamId), setPopups, 3, SHOW_MS);
   }, [room, newest, me?.teamId]);
 
@@ -92,7 +103,7 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 h-0" aria-hidden>
+      <div className="reaction-floats pointer-events-none fixed inset-x-0 bottom-24 z-30 h-0" aria-hidden>
         {floats.map((m) => (
           <span key={m.id} className="float-up absolute bottom-0 flex flex-col items-center" style={{ left: `${12 + ((m.id * 37) % 72)}%` }}>
             <span className="text-5xl">{m.text}</span>
@@ -101,7 +112,17 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
         ))}
       </div>
 
-      <div className="fixed left-3 z-30 flex flex-col items-start gap-2 sm:left-5" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+      {combo && (
+        <div className="pointer-events-none fixed inset-x-0 top-[38%] z-30 flex justify-center" aria-live="polite">
+          <span key={combo.id} className="combo-pop flex items-center gap-2 rounded-full border border-accent-yellow/50 bg-ink/90 px-4 py-2 shadow-2xl">
+            <span className="text-3xl">{combo.emoji}</span>
+            <span className="text-2xl font-black tabular-nums text-accent-yellow">×{combo.count}</span>
+            {combo.senders > 1 && <span className="text-xs font-semibold text-muted">{combo.senders} teams</span>}
+          </span>
+        </div>
+      )}
+
+      <div className="chat-dock fixed left-3 z-30 flex flex-col items-start gap-2 sm:left-5" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
         {open ? (
           <ChatPanel room={room} me={me} onRoomChange={onRoomChange} onClose={() => setOpen(false)} />
         ) : (

@@ -14,6 +14,7 @@ import {
   type TradeAction,
 } from '../server/roomOps';
 import { syncServerClock } from '../lib/serverClock';
+import { getIdentity, phoneKey, setIdentity } from '../lib/identity';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import type { TeamId } from '../types/team';
 
@@ -133,6 +134,26 @@ async function api<T>(path: string, init?: RequestInit): Promise<{ status: numbe
   return { status: res.status, body };
 }
 
+/** Adds this phone's seat key to a command for its own team. */
+function withSeatKey(code: string, cmd: RoomCommand): RoomCommand {
+  // Joining: always show this phone's key, so a kicked phone's join goes to the host as a request.
+  if (cmd.type === 'join') return cmd.key ? cmd : { ...cmd, key: phoneKey(code) };
+  const mine = getIdentity(code);
+  if (!mine?.key) return cmd;
+  if ('actor' in cmd && cmd.actor && cmd.actor.teamId === mine.teamId && !cmd.actor.key) return { ...cmd, actor: { ...cmd.actor, key: mine.key } } as RoomCommand;
+  return cmd;
+}
+
+/** Remembers the seat key the server sent for a team this phone just claimed, and keeps it out of the room. */
+function keepSeat(room: AuctionRoom): AuctionRoom {
+  const { seat, ...rest } = room;
+  if (seat) {
+    const owner = rest.participants.find((p) => p.teamId === seat.teamId)?.ownerName;
+    if (owner) setIdentity(rest.code, { teamId: seat.teamId, name: owner, key: seat.key });
+  }
+  return rest;
+}
+
 function remoteBackend(): Backend {
   return {
     async get(code, since) {
@@ -146,7 +167,7 @@ function remoteBackend(): Backend {
       return body;
     },
     async create(input) {
-      return (await api<AuctionRoom>('', { method: 'POST', body: JSON.stringify({ kind: 'create', ...input }) })).body!;
+      return keepSeat((await api<AuctionRoom>('', { method: 'POST', body: JSON.stringify({ kind: 'create', ...input }) })).body!);
     },
     async simulate() {
       return (await api<AuctionRoom>('', { method: 'POST', body: JSON.stringify({ kind: 'simulate' }) })).body!;
@@ -154,10 +175,10 @@ function remoteBackend(): Backend {
     async command(code, cmd) {
       const { status, body } = await api<AuctionRoom & { error?: string }>(`/${encodeURIComponent(code.toUpperCase())}/commands`, {
         method: 'POST',
-        body: JSON.stringify(cmd),
+        body: JSON.stringify(withSeatKey(code, cmd)),
       });
       if (status === 404) throw new Error(body?.error ?? 'Room not found');
-      return body!;
+      return keepSeat(body!);
     },
   };
 }
@@ -267,6 +288,11 @@ export function sayInRoom(code: string, actor: Actor, text: string): Promise<Auc
 /** Host only: takes a player out of the room. They can't join again under that name. */
 export function removePlayer(code: string, actor: Actor, teamId: TeamId, name: string): Promise<AuctionRoom> {
   return be().command(code, { type: 'removePlayer', actor, teamId, name });
+}
+
+/** Host only: lets a kicked player back in (into the team they asked for), or not. */
+export function answerJoinRequest(code: string, actor: Actor, requestId: number, accept: boolean): Promise<AuctionRoom> {
+  return be().command(code, { type: 'answerJoin', actor, requestId, accept });
 }
 
 /** Host only: a locked room lets nobody new in. */

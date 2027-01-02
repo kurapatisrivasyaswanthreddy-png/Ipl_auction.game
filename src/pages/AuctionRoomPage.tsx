@@ -19,7 +19,9 @@ import { TeamSwitcher } from '../components/TeamSwitcher';
 import { TradeWindow } from '../components/TradeWindow';
 import { getTeam, isTeamId } from '../data/teams';
 import { useAuctionRoom } from '../hooks/useAuctionRoom';
-import { getIdentity, type RoomIdentity } from '../lib/identity';
+import { getIdentity, getPendingJoin, phoneKey, seatFromHash, setIdentity, setPendingJoin, type RoomIdentity } from '../lib/identity';
+import { JoinRequests } from '../components/JoinRequests';
+import { RejoinLinkButton } from '../components/RejoinLinkButton';
 import { wasRemoved } from '../server/owners';
 import { isSeedRoom, resetRoom, SHARED_ROOMS } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
@@ -52,6 +54,29 @@ export function AuctionRoomPage() {
   return <RoomDashboard key={state.room.code} room={state.room} onRoomChange={setRoom} onRefresh={refresh} />;
 }
 
+/** This phone is waiting for the host to answer its request to come back. */
+function askedToComeBack(room: AuctionRoom): boolean {
+  const pending = getPendingJoin(room.code);
+  return !!pending && !!room.joinRequests?.some((r) => r.name.toLowerCase() === pending.name.toLowerCase());
+}
+
+/**
+ * Opened from a rejoin link (`#seat=team.key`): this browser becomes that team's owner.
+ * The server checks the key on the first command, so a made-up link gets nowhere.
+ */
+function claimSeatFromLink(room: AuctionRoom): RoomIdentity | null {
+  if (typeof window === 'undefined') return null;
+  const seat = seatFromHash(window.location.hash);
+  if (!seat) return null;
+  // The key must not stay in the address bar, history or a shared screenshot.
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  const owner = room.participants.find((p) => p.teamId === seat.teamId)?.ownerName;
+  if (!owner) return null;
+  const me = { teamId: seat.teamId, name: owner, key: seat.key };
+  setIdentity(room.code, me);
+  return me;
+}
+
 function ReadOnlyNotice({ text, action }: { text: string; action: { label: string; onClick: () => void } }) {
   return (
     <div className="panel flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -68,7 +93,7 @@ function ReadOnlyNotice({ text, action }: { text: string; action: { label: strin
 function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; onRoomChange: (room: AuctionRoom) => void; onRefresh: () => void }) {
   const [params, setParams] = useSearchParams();
   const [resetting, setResetting] = useState(false);
-  const [identity, setMe] = useState<RoomIdentity | null>(() => getIdentity(room.code));
+  const [identity, setMe] = useState<RoomIdentity | null>(() => claimSeatFromLink(room) ?? getIdentity(room.code));
   const [watching, setWatching] = useState(false);
 
   const seed = isSeedRoom(room.code);
@@ -78,6 +103,23 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
     room.participants.some((p) => p.teamId === identity.teamId && p.ownerName.trim().toLowerCase() === identity.name.toLowerCase())
       ? identity
       : null;
+  // Asked to come back after a kick: take the team once the host accepts, or say they declined.
+  const [declined, setDeclined] = useState(false);
+  useEffect(() => {
+    if (me) return;
+    const pending = getPendingJoin(room.code);
+    if (!pending) return;
+    if (room.joinRequests?.some((r) => r.name.toLowerCase() === pending.name.toLowerCase())) return;
+    setPendingJoin(room.code, null);
+    const p = room.participants.find((x) => x.teamId === pending.teamId);
+    if (p && p.ownerName.toLowerCase() === pending.name.toLowerCase()) {
+      const back = { teamId: pending.teamId, name: p.ownerName, key: phoneKey(room.code) };
+      setIdentity(room.code, back);
+      setMe(back);
+      setDeclined(false);
+    } else setDeclined(true);
+  }, [room, me]);
+
   // Finished auction: people open the link to see the results, so joining waits behind a button.
   const finished = room.status === 'completed';
   const [joining, setJoining] = useState(false);
@@ -178,12 +220,13 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted">
             <span className="h-2 w-2 rounded-full" style={{ background: getTeam(me.teamId).primaryColor }} aria-hidden />
             Playing as <span className="font-bold text-white">{getTeam(me.teamId).shortName}</span> · {me.name}
+            {SHARED_ROOMS && !seed && <RejoinLinkButton code={room.code} />}
           </p>
         )}
 
-        {!me && identity && wasRemoved(room, identity.name) && (
+        {!me && !askedToComeBack(room) && (declined || (identity && wasRemoved(room, identity.name))) && (
           <p className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300" role="alert">
-            The host removed you from this room.
+            {declined ? 'The host said no this time. You can still watch, or ask again.' : 'The host removed you from this room. Pick a team below to ask to come back.'}
           </p>
         )}
 
@@ -197,6 +240,10 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
                 const next = new URLSearchParams(params);
                 next.set('team', joined.teamId);
                 setParams(next, { replace: true });
+              }}
+              onAsked={(updated) => {
+                setDeclined(false);
+                onRoomChange(updated);
               }}
               onWatch={() => {
                 setWatching(true);
@@ -217,7 +264,13 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
 
         {SHARED_ROOMS && !seed && me && (
           <div className="mt-5">
-            <InviteCard code={room.code} roomName={room.name} finished={finished} />
+            <InviteCard code={room.code} roomName={room.name} finished={finished} compact={room.live?.state === 'running' || room.live?.state === 'paused'} />
+          </div>
+        )}
+
+        {SHARED_ROOMS && !seed && me && me.teamId === room.hostTeamId && !!room.joinRequests?.length && (
+          <div className="mt-3">
+            <JoinRequests room={room} me={me} onRoomChange={onRoomChange} />
           </div>
         )}
 

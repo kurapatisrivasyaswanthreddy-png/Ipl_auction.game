@@ -1,7 +1,7 @@
 import type { AuctionRoom, ChatMessage } from '../types/auction';
 import type { TeamId } from '../types/team';
 
-export const REACTIONS = ['🔥', '👏', '😂', '😱', '💸', '😭'] as const;
+export const REACTIONS = ['🔥', '👏', '😂', '😱', '💸', '😭', '🏏', '🙌'] as const;
 export const MAX_MESSAGE_LENGTH = 120;
 /** Older messages are dropped: every phone downloads the whole room on each change. */
 export const MAX_MESSAGES = 40;
@@ -28,4 +28,26 @@ export function addMessage(room: AuctionRoom, teamId: TeamId, name: string, text
   const id = lastMessageId(room) + 1;
   room.lastMessageId = id;
   room.messages = [...(room.messages ?? []), { id, teamId, name, text, at: now }].slice(-MAX_MESSAGES);
+}
+
+/** Reactions sent this close together count towards one combo. */
+export const COMBO_MS = 4000;
+export const COMBO_MIN = 3;
+
+/**
+ * The reaction the room is piling on right now ("🔥 ×5"), if at least
+ * `COMBO_MIN` of the same emoji were sent in the last `COMBO_MS`.
+ */
+export function reactionCombo(messages: ChatMessage[], now: number): { emoji: string; count: number; senders: number } | null {
+  const counts = new Map<string, { count: number; teams: Set<string> }>();
+  for (const m of messages) {
+    if (!isReaction(m.text) || now - m.at > COMBO_MS) continue;
+    const c = counts.get(m.text) ?? { count: 0, teams: new Set<string>() };
+    c.count++;
+    c.teams.add(m.teamId);
+    counts.set(m.text, c);
+  }
+  let best: { emoji: string; count: number; senders: number } | null = null;
+  for (const [emoji, c] of counts) if (c.count >= COMBO_MIN && (!best || c.count > best.count)) best = { emoji, count: c.count, senders: c.teams.size };
+  return best;
 }

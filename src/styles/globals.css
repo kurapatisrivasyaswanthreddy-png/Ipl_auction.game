@@ -12,8 +12,15 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-ink font-sans text-white antialiased;
+    @apply font-sans text-white antialiased;
     min-height: 100dvh;
+    /* Abstract backdrop: soft colour fields behind every screen. */
+    background:
+      radial-gradient(60rem 40rem at 8% -12%, rgba(124, 58, 237, 0.2), transparent 60%),
+      radial-gradient(48rem 36rem at 108% 6%, rgba(255, 191, 36, 0.11), transparent 60%),
+      radial-gradient(44rem 32rem at 50% 118%, rgba(34, 211, 238, 0.09), transparent 60%),
+      #101019;
+    background-attachment: fixed;
   }
   /* Paint the phone status-bar strip above the sticky navbar. */
   body::before {
@@ -51,7 +58,8 @@
   }
 
   .panel {
-    @apply rounded-2xl border border-line bg-surface;
+    @apply rounded-2xl border border-white/10 bg-surface/70 backdrop-blur-md;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 20px 40px -30px rgba(0, 0, 0, 0.8);
   }
 
   .label-caps {
@@ -94,8 +102,104 @@
 .float-up {
   animation: float-up 2.8s ease-out both;
 }
+@keyframes combo-pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.combo-pop {
+  animation: combo-pop 2.2s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .float-up {
+  .float-up,
+  .combo-pop {
+    animation: none;
+  }
+}
+
+/* ---------- abstract shapes ---------- */
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(12px, -18px) rotate(8deg);
+  }
+}
+.drift {
+  animation: drift 14s ease-in-out infinite;
+}
+.drift-slow {
+  animation: drift 22s ease-in-out infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .drift-slow {
+    animation: none;
+  }
+}
+
+/* ---------- auction stage ---------- */
+
+.stage-grid {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.6) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.6) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 30% 40%, black, transparent 70%);
+}
+
+/* The price jumps a little each time it changes. */
+@keyframes bid-pop {
+  0% {
+    transform: scale(1.12);
+    filter: brightness(1.5);
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+}
+.bid-pop {
+  display: inline-block;
+  transform-origin: left center;
+  animation: bid-pop 0.35s ease-out;
+}
+
+.bid-glow:not(:disabled) {
+  box-shadow: 0 10px 30px -10px rgba(255, 191, 36, 0.7);
+}
+
+/* Phones: room for the docked bid bar, and the chat button sits above it. */
+@media (max-width: 639px) {
+  .has-bid-dock body {
+    padding-bottom: 112px;
+  }
+  .has-bid-dock .chat-dock {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 112px) !important;
+  }
+  .has-bid-dock .reaction-floats {
+    bottom: 11rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bid-pop {
     animation: none;
   }
 }

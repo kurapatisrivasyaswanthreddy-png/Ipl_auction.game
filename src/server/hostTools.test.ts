@@ -14,12 +14,36 @@ const remove = (room: AuctionRoom, actor = host as { teamId: 'rr' | 'csk'; name:
 const owner = (room: AuctionRoom, id: string) => room.participants.find((p) => p.teamId === id)!.ownerName;
 
 describe('removing a player', () => {
-  it('opens the team again in the lobby and keeps the same name out', () => {
+  it('opens the team again in the lobby; the same name coming back has to ask the host', () => {
     const room = remove(act(withStranger(), { type: 'say', actor: stranger, text: 'spam' }));
     expect(owner(room, 'csk')).toBe('');
     expect(room.messages).toEqual([]);
-    expect(() => join(room, { teamId: 'mi', name: ' STRANGER ' })).toThrow(/removed you/);
+    const asked = join(room, { teamId: 'mi', name: ' STRANGER ' });
+    expect(owner(asked, 'mi')).toBe('');
+    expect(asked.joinRequests).toEqual([{ id: 1, name: 'STRANGER', teamId: 'mi', at: T0 }]);
     expect(owner(join(room, { teamId: 'csk', name: 'Yuva' }), 'csk')).toBe('Yuva');
+  });
+
+  it('lets the host accept or decline a request to come back', () => {
+    const asked = join(remove(withStranger()), { teamId: 'mi', name: 'Stranger' });
+    // Asking twice keeps one request.
+    const twice = join(asked, { teamId: 'csk', name: 'stranger' });
+    expect(twice.joinRequests!.map((r) => r.teamId)).toEqual(['csk']);
+    const id = twice.joinRequests![0].id;
+    expect(() => act(twice, { type: 'answerJoin', actor: stranger, requestId: id, accept: true })).toThrow(/Join a team/);
+    const declined = act(twice, { type: 'answerJoin', actor: host, requestId: id, accept: false });
+    expect(declined.joinRequests).toBeUndefined();
+    expect(owner(declined, 'csk')).toBe('');
+    const accepted = act(twice, { type: 'answerJoin', actor: host, requestId: id, accept: true });
+    expect(owner(accepted, 'csk')).toBe('stranger');
+    expect(accepted.removed).toBeUndefined();
+    expect(() => act(accepted, { type: 'answerJoin', actor: host, requestId: id, accept: true })).toThrow(/no longer open/);
+  });
+
+  it("won't accept into a team someone took meanwhile", () => {
+    let room = join(remove(withStranger()), { teamId: 'mi', name: 'Stranger' });
+    room = join(room, { teamId: 'mi', name: 'Yuva' });
+    expect(() => act(room, { type: 'answerJoin', actor: host, requestId: room.joinRequests![0].id, accept: true })).toThrow(/MI is taken now/);
   });
 
   it('hands the team to an AI owner during the auction, with its leading bid', () => {

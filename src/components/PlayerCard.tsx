@@ -1,6 +1,7 @@
 import { formatCr, statLine } from '../lib/format';
 import type { SquadPlayer } from '../types/player';
 import { OverseasBadge } from './OverseasBadge';
+import { PlayerPortrait } from './PlayerPortrait';
 
 interface PlayerCardProps {
   player: SquadPlayer;
@@ -9,8 +10,9 @@ interface PlayerCardProps {
 export function PlayerCard({ player }: PlayerCardProps) {
   const line = statLine(player);
   return (
-    <li className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 transition-colors duration-150 hover:bg-[#282831]">
-      <div className="min-w-0">
+    <li className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 transition-colors duration-150 hover:bg-white/[0.06]">
+      <PlayerPortrait player={player} size={40} />
+      <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[15px] font-semibold text-white">{player.name}</span>
           {player.isOverseas && <OverseasBadge />}

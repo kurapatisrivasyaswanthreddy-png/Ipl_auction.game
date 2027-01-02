@@ -5,6 +5,7 @@ import { buildSquad, groupByRole } from '../lib/squad';
 import { autoPickXI, orderXI, scoreXI, validateXI, XI_RULES } from '../lib/xi';
 import { savePlayingXI, type Actor } from '../services/auctionService';
 import type { AuctionRoom, TeamParticipant } from '../types/auction';
+import { PlayerPortrait } from './PlayerPortrait';
 import { OverseasBadge } from './OverseasBadge';
 import { ScoreBars } from './ScoreBars';
 import { SelectablePlayerRow } from './SelectablePlayerRow';
@@ -183,6 +184,7 @@ export function PlayingXIBuilder({ room, participant, actor, onRoomChange }: Pla
                   <span className="w-5 text-right font-mono text-xs text-muted">{i + 1}</span>
                   {p ? (
                     <>
+                      <PlayerPortrait player={p} size={24} />
                       <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
                       {p.isOverseas && <OverseasBadge />}
                       <span className="w-10 text-right text-[11px] font-semibold text-muted">{p.role}</span>

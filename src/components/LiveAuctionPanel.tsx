@@ -1,25 +1,28 @@
-import { Bot, Gavel, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Trophy, Undo2, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Gavel, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Trophy, Undo2, UserX, Users, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
-import { formatCr, statLine } from '../lib/format';
+import { formatCr } from '../lib/format';
 import type { RoomIdentity } from '../lib/identity';
 import { isPending, withPendingBid, type PendingBid } from '../lib/pendingBid';
 import { rankByModel } from '../lib/mlRanking';
 import { serverNow } from '../lib/serverClock';
-import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
+import { audioReady, bidTick, countdownBeep, newLotSound, outbidAlert, setSoundEnabled, soldSound, soundEnabled, unlockAudio, unsoldTone, wonFanfare } from '../lib/sound';
+import { auctionSounds, type AuctionSound } from '../lib/auctionSounds';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import { bidStatus, DEFAULT_TIMER_SEC, EXTRA_TIME_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
 import { withAiBids } from '../server/aiBidder';
 import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
 import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
-import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
+import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, SHARED_ROOMS, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
+import type { TeamId } from '../types/team';
+import { AuctionStage } from './AuctionStage';
 import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
-import { OverseasBadge } from './OverseasBadge';
 import { RankingsBoard } from './RankingsBoard';
 import { ReactionBar } from './RoomChat';
+import { openRoomPeople } from './RoomPeople';
 import { ShareResult } from './ShareResult';
 import { TeamLogo } from './TeamLogo';
 
@@ -33,14 +36,24 @@ interface LiveAuctionPanelProps {
   onViewTeam: (teamId: string) => void;
 }
 
+const PLAY: Record<AuctionSound, () => void> = {
+  newLot: newLotSound,
+  bid: bidTick,
+  outbid: outbidAlert,
+  won: wonFanfare,
+  sold: soldSound,
+  unsold: unsoldTone,
+};
+
 /**
  * Alerts: a beep each second for the last 5 seconds of a lot (again after a
- * bid resets the clock), a chime when a player is sold, a low note if unsold.
+ * bid resets the clock), a sweep for each new player, a tick when someone else
+ * bids, a warning when you're outbid, and a gavel when the hammer falls
+ * (with a fanfare if the player is yours, a low note if unsold).
  */
-function useAuctionSounds(room: AuctionRoom) {
+function useAuctionSounds(room: AuctionRoom, myTeamId: TeamId | undefined) {
   const lastBeep = useRef('');
-  const logLen = room.auctionLog?.length ?? 0;
-  const lastLogLen = useRef(logLen);
+  const prevRoom = useRef<AuctionRoom | null>(null);
 
   // Phones only allow sound after a tap: unlock on the first one.
   useEffect(() => {
@@ -54,13 +67,20 @@ function useAuctionSounds(room: AuctionRoom) {
   }, []);
 
   useEffect(() => {
-    if (logLen > lastLogLen.current) {
-      const last = room.auctionLog![logLen - 1];
-      if (last.soldTo) soldChime();
-      else unsoldTone();
-    }
-    lastLogLen.current = logLen;
-  }, [logLen, room.auctionLog]);
+    // The hammer sound already says a new player is next, so skip the sweep then.
+    const events = auctionSounds(prevRoom.current, room, myTeamId);
+    const result = events.find((e) => e === 'won' || e === 'sold' || e === 'unsold');
+    if (result) PLAY[result]();
+    else events.forEach((e) => PLAY[e]());
+    // A server answer can briefly show fewer bids than the AI bids worked out here.
+    // Keep the fuller picture, so the same bid doesn't tick twice.
+    const was = prevRoom.current?.live?.current;
+    const cur = room.live?.current;
+    const fewer =
+      (room.auctionLog?.length ?? 0) < (prevRoom.current?.auctionLog?.length ?? 0) ||
+      (!!was && !!cur && was.lot === cur.lot && cur.bids.length < was.bids.length);
+    if (!fewer) prevRoom.current = room;
+  });
 
   // Runs after every render (the ticker re-renders 4x a second).
   useEffect(() => {
@@ -143,7 +163,8 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   const view = sending ? withPendingBid(room, pendingBid) : withAiBids(room, serverNow());
 
   useTicker(live?.state === 'running');
-  useAuctionSounds(room);
+  // From what's on screen, so AI teams' bids tick as they appear.
+  useAuctionSounds(view, me?.teamId);
 
   async function run(key: string, fn: () => Promise<AuctionRoom>) {
     setBusy(key);
@@ -182,7 +203,6 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   const mine = me ? room.participants.find((p) => p.teamId === me.teamId)! : null;
   const myStats = mine ? getTeamStats(buildSquad(mine), room.purseCr, mine.purseAdjustmentCr ?? 0) : null;
   const last = lastResultText(room);
-  const urgent = !paused && opensIn === 0 && leftMs <= 5000;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -213,101 +233,23 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
 
         {/* On the block */}
         {cur && player && (
-          <section className="panel overflow-hidden" aria-live="polite">
-            {opensIn > 0 && last && (
-              <div className="border-b border-line bg-accent-green/10 px-5 py-2.5 text-sm font-semibold text-accent-green sm:px-6">
-                {last}. Next player in {Math.ceil(opensIn / 1000)}s
-              </div>
-            )}
-            <div className="p-5 sm:p-6">
-              <p className="label-caps">On the block</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className="text-2xl font-extrabold tracking-tight sm:text-4xl">{player.name}</h2>
-                {player.isOverseas && <OverseasBadge />}
-              </div>
-              <p className="mt-1 text-sm text-muted">
-                {player.role} · {player.country} · BAT {player.batting} · BOWL {player.bowling} · Base {formatCr(cur.basePriceCr)}
-              </p>
-              {statLine(player) && <p className="mt-0.5 text-xs tabular-nums text-muted">{statLine(player)}</p>}
-
-              <div className="mt-6 flex items-end justify-between gap-4">
-                <div>
-                  <p className="label-caps">{leader ? 'Current bid' : 'Base price'}</p>
-                  <p className="mt-1 text-4xl font-black tabular-nums text-accent-yellow sm:text-5xl">{formatCr(leader?.priceCr ?? cur.basePriceCr)}</p>
-                  <p className="mt-1 text-xs text-muted">{leader ? `${cur.bids.length} bid${cur.bids.length === 1 ? '' : 's'}` : 'No bids yet'}</p>
-                </div>
-                {leader && (
-                  <div className="flex items-center gap-3 text-right">
-                    <div>
-                      <p className="label-caps">Leading</p>
-                      <p className="mt-1 text-sm font-bold">{getTeam(leader.teamId).shortName}</p>
-                    </div>
-                    <TeamLogo team={getTeam(leader.teamId)} size="lg" />
-                  </div>
-                )}
-              </div>
-
-              {/* Countdown */}
-              <div className="mt-5">
-                <div className="flex items-baseline justify-between text-xs font-semibold">
-                  <span className="text-muted">{paused ? 'Clock stopped' : opensIn > 0 ? 'Bidding opens soon' : 'Time left'}</span>
-                  <span className={`text-lg font-black tabular-nums ${urgent ? 'text-red-400' : 'text-white'}`}>
-                    {opensIn > 0 ? `${Math.ceil(opensIn / 1000)}s` : `${Math.ceil(leftMs / 1000)}s`}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-200 ${urgent ? 'bg-red-400' : 'bg-accent-yellow'}`}
-                    style={{ width: `${opensIn > 0 ? 100 : Math.min(100, (leftMs / totalMs) * 100)}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Bid */}
-              <div className="mt-5">
-                {me && status ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn-primary h-14 w-full text-lg"
-                      disabled={!status.ok || busy !== null}
-                      onClick={() => bid(me, cur.lot, cur.playerId, status.amountCr)}
-                    >
-                      {busy === 'bid' ? <Loader2 size={20} className="animate-spin" /> : <Gavel size={20} />}
-                      Bid {formatCr(status.amountCr)}
-                    </button>
-                    {leader?.teamId !== me.teamId && (
-                      <button
-                        type="button"
-                        className="btn-secondary mt-2 h-11 w-full"
-                        disabled={paused || opensIn > 0 || leftMs === 0 || busy !== null || cur.passed?.includes(me.teamId)}
-                        onClick={() => run('pass', () => passPlayer(room.code, me, cur.playerId))}
-                      >
-                        {busy === 'pass' ? <Loader2 size={16} className="animate-spin" /> : <SkipForward size={16} />}
-                        {cur.passed?.includes(me.teamId) ? `Passed. Waiting for ${waitingOn(room)}` : 'Pass on this player'}
-                      </button>
-                    )}
-                    <p className="mt-2 min-h-[20px] text-center text-sm text-muted">
-                      {error ? <span className="text-red-400">{error}</span> : sending ? 'Sending your bid…' : status.ok ? `Bidding as ${getTeam(me.teamId).shortName}` : status.reason}
-                    </p>
-                  </>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-line px-4 py-3 text-center text-sm text-muted">Join a team above to bid.</p>
-                )}
-              </div>
-            </div>
-
-            {cur.bids.length > 0 && (
-              <ol className="flex flex-wrap gap-2 border-t border-line bg-ink/40 px-5 py-3 sm:px-6">
-                {[...cur.bids].reverse().slice(0, 6).map((b, i) => (
-                  <li key={`${b.teamId}-${b.priceCr}`} className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums ${i === 0 ? 'bg-card text-white' : 'text-muted'}`}>
-                    <span className="h-2 w-2 rounded-full" style={{ background: getTeam(b.teamId).primaryColor }} />
-                    {getTeam(b.teamId).shortName} {b.priceCr.toFixed(2)}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <AuctionStage
+            cur={cur}
+            player={player}
+            me={me}
+            status={status}
+            paused={paused}
+            opensIn={opensIn}
+            leftMs={leftMs}
+            totalMs={totalMs}
+            lastResult={last}
+            busy={busy}
+            error={error}
+            sending={sending}
+            waitingOn={waitingOn(room)}
+            onBid={() => me && status && bid(me, cur.lot, cur.playerId, status.amountCr)}
+            onPass={() => me && run('pass', () => passPlayer(room.code, me, cur.playerId))}
+          />
         )}
 
         {me && <ReactionBar room={room} me={me} onRoomChange={onRoomChange} />}
@@ -376,6 +318,11 @@ function HostControls({
         ) : (
           <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => act('pauseAuction')}>
             <Pause size={16} /> Pause
+          </button>
+        )}
+        {SHARED_ROOMS && (
+          <button type="button" className="btn-secondary" onClick={openRoomPeople}>
+            <UserX size={16} /> Kick a player
           </button>
         )}
         {confirmStop ? (

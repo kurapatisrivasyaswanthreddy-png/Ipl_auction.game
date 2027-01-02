@@ -22,6 +22,7 @@ import {
   settleRoom,
   type RoomCommand,
 } from './roomOps';
+import { checkSeat, isKickedPhone, publicRoom, seatHost, updateSeats, type Seat } from './seats';
 
 export interface StoredRoom {
   room: AuctionRoom;
@@ -43,8 +44,12 @@ const json = (body: unknown, status = 200) =>
 
 const error = (message: string, status = 400) => json({ error: message }, status);
 
-/** Rooms go out with the server clock so every phone shows the same countdown. */
-const roomJson = (room: AuctionRoom, status = 200) => json({ ...room, serverNow: Date.now() }, status);
+/**
+ * Rooms go out with the server clock so every phone shows the same countdown,
+ * and never with anyone's seat key. `seat` goes only to the phone that claimed it.
+ */
+const roomJson = (room: AuctionRoom, status = 200, seat?: Seat) =>
+  json({ ...publicRoom(room), ...(seat ? { seat } : {}), serverNow: Date.now() }, status);
 
 async function load(store: RoomStore, code: string): Promise<StoredRoom | null> {
   const stored = await store.get(code);
@@ -62,12 +67,12 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-async function createRoomWithFreshCode(store: RoomStore, make: (code: string) => AuctionRoom): Promise<AuctionRoom> {
+async function createRoomWithFreshCode(store: RoomStore, make: (code: string) => AuctionRoom): Promise<{ room: AuctionRoom; seat?: Seat }> {
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
     if (seedRoom(code)) continue;
-    const room = make(code);
-    if (await store.put(code, room, null)) return room;
+    const made = seatHost(make(code));
+    if (await store.put(code, made.room, null)) return made;
   }
   throw new RoomError('Could not create a room code. Try again.', 503);
 }
@@ -83,11 +88,12 @@ export async function handleRoomsRequest(req: Request, store: RoomStore): Promis
     if (parts.length === 0) {
       if (req.method !== 'POST') return error('Method not allowed', 405);
       const body = await readBody(req);
-      if (body.kind === 'simulate') return roomJson(await createRoomWithFreshCode(store, (c) => createSimulatedRoom(c)), 201);
+      if (body.kind === 'simulate') return roomJson((await createRoomWithFreshCode(store, (c) => createSimulatedRoom(c))).room, 201);
       if (body.kind === 'create') {
         const input = { roomName: String(body.roomName ?? ''), hostName: String(body.hostName ?? ''), teamId: body.teamId as never };
         createEmptyRoom(input, 'XXXXXX'); // validate before using a code
-        return roomJson(await createRoomWithFreshCode(store, (c) => createEmptyRoom(input, c)), 201);
+        const made = await createRoomWithFreshCode(store, (c) => createEmptyRoom(input, c));
+        return roomJson(made.room, 201, made.seat);
       }
       return error('Unknown request');
     }
@@ -116,14 +122,22 @@ export async function handleRoomsRequest(req: Request, store: RoomStore): Promis
     // POST /api/rooms/:code/commands
     if (parts.length === 2 && parts[1] === 'commands') {
       if (req.method !== 'POST') return error('Method not allowed', 405);
-      const cmd = (await readBody(req)) as unknown as RoomCommand;
+      let cmd = (await readBody(req)) as unknown as RoomCommand;
       // Optimistic concurrency: retry if another player changed the room meanwhile.
       for (let attempt = 0; attempt < 5; attempt++) {
         const stored = await load(store, code);
         if (!stored) return error(`No room found with code ${code}`, 404);
-        if (!isSeedRoom(code)) authorizeCommand(stored.room, cmd);
-        const next = applyCommand(stored.room, cmd, receivedAt);
-        if (await store.put(code, next, stored.etag)) return roomJson(next);
+        // Demo rooms are shared playgrounds where anyone acts for any team.
+        const seed = isSeedRoom(code);
+        // A phone the host kicked asks to come back instead of joining.
+        if (!seed && cmd.type === 'join' && isKickedPhone(stored.room, cmd.key)) cmd = { type: 'requestJoin', teamId: cmd.teamId, name: cmd.name, key: cmd.key };
+        if (!seed) {
+          checkSeat(stored.room, cmd);
+          authorizeCommand(stored.room, cmd);
+        }
+        const applied = applyCommand(stored.room, cmd, receivedAt);
+        const { room: next, seat } = seed ? { room: applied, seat: undefined } : updateSeats(stored.room, applied, cmd);
+        if (await store.put(code, next, stored.etag)) return roomJson(next, 200, seat);
       }
       return error('The room is busy. Try again.', 503);
     }

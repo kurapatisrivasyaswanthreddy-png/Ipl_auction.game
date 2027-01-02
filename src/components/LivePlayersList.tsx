@@ -6,6 +6,7 @@ import { openingPrice } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
 import { matchesPlayerFilter, type RoleFilter } from '../lib/playerFilter';
 import type { AuctionRoom } from '../types/auction';
+import { PlayerPortrait } from './PlayerPortrait';
 import { OverseasBadge } from './OverseasBadge';
 import { TeamLogo } from './TeamLogo';
 
@@ -81,7 +82,8 @@ export const LivePlayersList = memo(function LivePlayersList({ room }: { room: A
     const p = getPlayer(id);
     if (!p) return null;
     return (
-      <li key={key} className="flex min-h-[48px] items-center gap-3 rounded-xl bg-card px-3 py-2">
+      <li key={key} className="flex min-h-[48px] items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+        <PlayerPortrait player={p} size={36} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold">{p.name}</span>

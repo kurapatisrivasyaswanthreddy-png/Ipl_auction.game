@@ -111,6 +111,18 @@ export interface ChatMessage {
   at: number;
 }
 
+/** A kicked player asking the host to let them back in. */
+export interface JoinRequest {
+  id: number;
+  name: string;
+  teamId: TeamId;
+  /** Server time (ms). */
+  at: number;
+}
+
+/** Secret per-team keys (see server/seats.ts). Stored with the room, never sent to phones. */
+export type SeatKeys = Partial<Record<TeamId, string>>;
+
 export interface AuctionRoom {
   code: string;
   name: string;
@@ -135,6 +147,18 @@ export interface AuctionRoom {
   removed?: string[];
   /** Present once a live auction has been started in this room. */
   live?: LiveAuction;
+  /** Server only: each owned team's seat key. Stripped from every answer. */
+  seatKeys?: SeatKeys;
+  /** Server only: keys of phones the host kicked. They can only come back if the host accepts. */
+  bannedKeys?: string[];
+  /** Kicked players waiting for the host to let them back in. */
+  joinRequests?: JoinRequest[];
+  /** Keeps request ids counting up. */
+  lastRequestId?: number;
+  /** Server only: the phone key behind each join request, by request id. */
+  requestKeys?: Record<string, string>;
+  /** Transport only: the key for the team this phone just claimed, in the answer to that phone alone. */
+  seat?: { teamId: TeamId; key: string };
   /** Server clock at response time (transport only, never stored). */
   serverNow?: number;
   /** Increases on every change; lets phones skip re-downloading an unchanged room. */

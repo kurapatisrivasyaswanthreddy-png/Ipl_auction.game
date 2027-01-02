@@ -31,7 +31,12 @@ export function HomePage() {
         <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">How it works</h2>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, i) => (
-            <div key={step.title} className="panel p-6">
+            <div key={step.title} className="panel relative overflow-hidden p-6">
+              <div
+                className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-30 blur-2xl"
+                style={{ background: ['#7C3AED', '#FFBF24', '#22D3EE'][i % 3] }}
+                aria-hidden
+              />
               <div className="flex items-center justify-between">
                 <step.icon size={22} className="text-accent-yellow" />
                 <span className="font-mono text-sm font-bold text-muted/60">0{i + 1}</span>

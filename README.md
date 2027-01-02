@@ -17,7 +17,7 @@ An interactive IPL mega-auction web application featuring all 809 players in IPL
 ## Technology Stack
 
 - **Frontend**: React 18, TypeScript, Vite, React Router v6, Tailwind CSS, Lucide Icons
-- **Testing**: Vitest (24 test suites, 246 unit tests)
+- **Testing**: Vitest (25 test suites, 264 unit tests)
 - **Multiplayer Backend (Netlify)**: Netlify Functions (`netlify/functions/rooms.mts`) + Netlify Blobs with optimistic ETag concurrency control
 - **Optional Backend Skeleton (`server/`)**: Node.js, Express, Prisma (PostgreSQL)
 
@@ -36,7 +36,7 @@ npm run dev          # http://localhost:5173
 # TypeScript typecheck
 npm run typecheck
 
-# Run unit tests (246 tests across 24 files)
+# Run unit tests (264 tests across 25 files)
 npm test
 
 # Production build

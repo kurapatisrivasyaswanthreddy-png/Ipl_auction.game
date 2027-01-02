@@ -8,7 +8,7 @@
  */
 import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
-import { basePrice, buildLotOrder, createRng, pickPool, seedFromString } from '../lib/auctionSim';
+import { buildLotOrder, createRng, impact, openingPrice, pickPool, seedFromString } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import type { AuctionMode, AuctionRoom, LiveAuction, PlayerPool, TeamParticipant } from '../types/auction';
@@ -26,6 +26,11 @@ export const POOL_OPTIONS = [
 ] as const;
 /** Pause between a hammer and the next player, so everyone sees the result. */
 export const INTERLUDE_MS = 3000;
+/** A longer pause before the unsold players come back, to check squads and purses. */
+export const SECOND_ROUND_PAUSE_MS = 10_000;
+export const SECOND_ROUND_SET = 'Second round';
+/** The best of the unsold players: with all 809 in play, the rest would take hours. */
+export const SECOND_ROUND_MAX = 30;
 /**
  * A person's tap this soon after an AI bid was meant for the price before it: the
  * person goes first, because the AI bid hadn't reached their screen yet.
@@ -264,7 +269,7 @@ function closeLot(room: AuctionRoom): void {
     {
       lot: cur.lot,
       set: cur.set,
-      round: 'main',
+      round: live.secondRound ? 'accelerated' : 'main',
       playerId: cur.playerId,
       basePriceCr: cur.basePriceCr,
       bids: cur.bids,
@@ -277,8 +282,29 @@ function closeLot(room: AuctionRoom): void {
   live.current = null;
 }
 
+/** Puts the best unsold players back in the queue, once. Returns false if there is nobody to sell or to buy. */
+function startSecondRound(room: AuctionRoom): boolean {
+  const live = room.live!;
+  if (live.secondRound) return false;
+  const buyers = room.participants
+    .filter((p) => p.ownerName)
+    .map((p) => getTeamStats(buildSquad(p), room.purseCr, p.purseAdjustmentCr ?? 0))
+    .filter((s) => s.totalPlayers < room.maxSquadSize);
+  const back = (room.auctionLog ?? [])
+    .filter((l) => !l.soldTo)
+    .map((l) => getPlayer(l.playerId)!)
+    .filter((p) => buyers.some((s) => s.remainingPurseCr >= openingPrice(p, true) && (!p.isOverseas || s.overseasPlayers < room.maxOverseas)))
+    .sort((a, b) => impact(b) - impact(a))
+    .slice(0, SECOND_ROUND_MAX);
+  if (!back.length) return false;
+  live.secondRound = true;
+  live.queue = back.map((p) => ({ playerId: p.id, set: SECOND_ROUND_SET }));
+  return true;
+}
+
 function openNextLot(room: AuctionRoom, now: number, delayMs: number): void {
   const live = room.live!;
+  if (!live.queue.length && startSecondRound(room)) delayMs = Math.max(delayMs, SECOND_ROUND_PAUSE_MS);
   const next = live.queue.shift();
   if (!next) {
     endLive(room, now);
@@ -290,7 +316,7 @@ function openNextLot(room: AuctionRoom, now: number, delayMs: number): void {
     lot: ++live.lotCount,
     playerId: player.id,
     set: next.set,
-    basePriceCr: basePrice(player),
+    basePriceCr: openingPrice(player, live.secondRound),
     bids: [],
     startsAt,
     endsAt: startsAt + live.timerSec * 1000,

@@ -54,6 +54,12 @@ export type RoomCommand =
   /** `name`: who the host saw in that team, in case someone else has it by now. */
   | { type: 'removePlayer'; actor: Actor; teamId: TeamId; name: string }
   | { type: 'lockRoom'; actor: Actor; locked: boolean }
+  /** The host hands over to another player. */
+  | { type: 'makeHost'; actor: Actor; teamId: TeamId }
+  /** Ask to take over from a host who isn't answering; sent again after HOST_ANSWER_MS, it succeeds. */
+  | { type: 'claimHost'; actor: Actor }
+  /** The host says "I'm here". */
+  | { type: 'keepHost'; actor: Actor }
   | { type: 'reset' };
 
 export interface CreateRoomInput {
@@ -171,6 +177,18 @@ function requireHost(room: AuctionRoom, actor: Actor | undefined): void {
   }
 }
 
+/** How long a silent host has before another player may take over. */
+export const HOST_ANSWER_MS = 30_000;
+
+/** True for a command that only the host's own team can have sent, or for the host coming back in. */
+function isHostActing(room: AuctionRoom, cmd: RoomCommand): boolean {
+  if (cmd.type === 'join') return cmd.teamId === room.hostTeamId;
+  const actor = 'actor' in cmd ? cmd.actor : undefined;
+  if (!actor || actor.teamId !== room.hostTeamId) return false;
+  const host = room.participants.find((p) => p.teamId === actor.teamId);
+  return host?.ownerName.trim().toLowerCase() === String(actor.name ?? '').trim().toLowerCase();
+}
+
 /**
  * Takes a player out of the room. Before the auction their team opens up again;
  * afterwards an AI owner runs it, so its players and any leading bid still count.
@@ -183,6 +201,7 @@ function removePlayer(room: AuctionRoom, teamId: TeamId, name: string, iso: stri
   const gone = p.ownerName;
   p.ownerName = room.status === 'lobby' ? '' : aiOwnerName(i);
   delete p.playingXI;
+  if (room.hostClaim?.teamId === teamId) delete room.hostClaim;
   room.removed = [...new Set([...(room.removed ?? []), gone.toLowerCase()])];
   room.messages = room.messages?.filter((m) => m.teamId !== teamId || m.name !== gone);
   for (const t of room.trades ?? []) {
@@ -286,6 +305,32 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
       if (cmd.locked === true) next.locked = true;
       else delete next.locked;
       break;
+    case 'makeHost': {
+      requireHost(next, cmd.actor);
+      const p = next.participants.find((x) => x.teamId === cmd.teamId);
+      if (!p || isClaimable(p.ownerName)) throw new RoomError('Pick a player in this room');
+      next.hostTeamId = p.teamId;
+      delete next.hostClaim;
+      break;
+    }
+    case 'keepHost':
+      requireHost(next, cmd.actor);
+      break;
+    case 'claimHost': {
+      const { teamId } = requireMember(next, cmd.actor);
+      if (!next.hostTeamId || teamId === next.hostTeamId) throw new RoomError("You're already the host");
+      const claim = next.hostClaim;
+      if (claim?.teamId === teamId && t - claim.at >= HOST_ANSWER_MS) {
+        next.hostTeamId = teamId;
+        delete next.hostClaim;
+      } else if (!claim || t - claim.at >= 2 * HOST_ANSWER_MS) {
+        // A claim nobody followed up makes way for the next one.
+        next.hostClaim = { teamId, at: t };
+      } else if (claim.teamId !== teamId) {
+        throw new RoomError('Another player has already asked to take over', 409);
+      }
+      break;
+    }
     case 'removePlayer':
       requireHost(next, cmd.actor);
       removePlayer(next, cmd.teamId, String(cmd.name ?? ''), iso);
@@ -387,6 +432,8 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
     default:
       throw new RoomError('Unknown command');
   }
+  // Whatever the host just did shows they are still here.
+  if (next.hostClaim && isHostActing(next, cmd)) delete next.hostClaim;
 
   next.version = (room.version ?? 0) + 1;
   return next;

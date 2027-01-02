@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuctionRoom } from '../types/auction';
 import { isAiOwner } from './owners';
-import { applyCommand, createEmptyRoom, type RoomCommand } from './roomOps';
+import { applyCommand, createEmptyRoom, HOST_ANSWER_MS, type RoomCommand } from './roomOps';
 
 const T0 = 1_800_000_000_000;
 const host = { teamId: 'rr' as const, name: 'Srivas' };
@@ -57,5 +57,44 @@ describe('locking the room', () => {
 
   it('is for the host only', () => {
     expect(() => lock(withStranger(), true, stranger)).toThrow(/Only the host/);
+  });
+});
+
+describe('backup host', () => {
+  const claim = (room: AuctionRoom, ms: number, actor = stranger) => act(room, { type: 'claimHost', actor }, ms);
+
+  it('goes to the player who asked once the host stays silent', () => {
+    let room = claim(withStranger(), T0);
+    expect(room.hostTeamId).toBe('rr');
+    expect(claim(room, T0 + HOST_ANSWER_MS - 1).hostTeamId).toBe('rr');
+    room = claim(room, T0 + HOST_ANSWER_MS);
+    expect(room.hostTeamId).toBe('csk');
+    expect(room.hostClaim).toBeUndefined();
+    expect(() => act(room, { type: 'lockRoom', actor: host, locked: true })).toThrow(/Only the host/);
+  });
+
+  it('is called off by anything the host does', () => {
+    const asked = claim(withStranger(), T0);
+    for (const cmd of [{ type: 'keepHost', actor: host }, { type: 'say', actor: host, text: 'here' }, { type: 'join', ...host }] as RoomCommand[]) {
+      const room = act(asked, cmd, T0 + 1000);
+      expect(room.hostClaim).toBeUndefined();
+      expect(claim(room, T0 + HOST_ANSWER_MS).hostTeamId).toBe('rr');
+    }
+    // Other players can't answer for the host.
+    expect(act(asked, { type: 'say', actor: stranger, text: 'hi' }, T0 + 1000).hostClaim).toBeDefined();
+    expect(() => act(asked, { type: 'keepHost', actor: stranger }, T0 + 1000)).toThrow(/Only the host/);
+  });
+
+  it('takes one request at a time, and a removed player loses theirs', () => {
+    const asked = claim(join(withStranger(), { teamId: 'mi', name: 'Yuva' }), T0);
+    expect(() => claim(asked, T0 + 10, { teamId: 'mi', name: 'Yuva' } as never)).toThrow(/already asked/);
+    expect(claim(asked, T0 + 2 * HOST_ANSWER_MS, { teamId: 'mi', name: 'Yuva' } as never).hostClaim!.teamId).toBe('mi');
+    expect(remove(asked).hostClaim).toBeUndefined();
+  });
+
+  it('can be handed over by the host, to a real player only', () => {
+    expect(act(withStranger(), { type: 'makeHost', actor: host, teamId: 'csk' }).hostTeamId).toBe('csk');
+    expect(() => act(withStranger(), { type: 'makeHost', actor: host, teamId: 'mi' })).toThrow(/Pick a player/);
+    expect(() => act(withStranger(), { type: 'makeHost', actor: stranger, teamId: 'csk' })).toThrow(/Only the host/);
   });
 });

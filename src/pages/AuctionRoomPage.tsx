@@ -9,6 +9,7 @@ import { LiveStandings } from '../components/LiveStandings';
 import { PlayingXIBuilder } from '../components/PlayingXIBuilder';
 import { RankingsBoard } from '../components/RankingsBoard';
 import { isRoomTab, RoomTabs, type RoomTab } from '../components/RoomTabs';
+import { HostHandover } from '../components/HostHandover';
 import { RoomChat } from '../components/RoomChat';
 import { RoomPeople } from '../components/RoomPeople';
 import { ShareResult } from '../components/ShareResult';
@@ -218,6 +219,12 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
         {SHARED_ROOMS && !seed && me && (
           <div className="mt-5">
             <InviteCard code={room.code} roomName={room.name} finished={finished} />
+          </div>
+        )}
+
+        {SHARED_ROOMS && !seed && !finished && me && room.hostTeamId && (
+          <div className="mt-3 empty:hidden">
+            <HostHandover room={room} me={me} onRoomChange={onRoomChange} />
           </div>
         )}
 

@@ -205,6 +205,12 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
           <SoundToggle />
         </div>
 
+        {live.secondRound && (
+          <p className="rounded-xl border border-accent-yellow/40 bg-accent-yellow/10 px-4 py-2.5 text-sm font-semibold text-accent-yellow">
+            Second round: the best unsold players are back at half price.
+          </p>
+        )}
+
         {/* On the block */}
         {cur && player && (
           <section className="panel overflow-hidden" aria-live="polite">
@@ -580,7 +586,7 @@ function Lobby({
             >
               {busy === 'start' ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />} Start auction
             </button>
-            <p className="text-xs text-muted">{mode === 'mini' ? 'Starting resets every squad to its retained players.' : 'Starting empties every squad: the auction builds the teams.'} You can pause, change the timer or stop at any time.</p>
+            <p className="text-xs text-muted">{mode === 'mini' ? 'Starting resets every squad to its retained players.' : 'Starting empties every squad: the auction builds the teams.'} Players nobody buys come back once at half price. You can pause, change the timer or stop at any time.</p>
           </div>
         ) : (
           <p className="mt-6 flex items-center gap-2 rounded-xl border border-dashed border-line px-4 py-4 text-sm text-muted">

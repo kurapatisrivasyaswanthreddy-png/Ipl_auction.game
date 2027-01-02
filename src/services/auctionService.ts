@@ -271,3 +271,16 @@ export function removePlayer(code: string, actor: Actor, teamId: TeamId, name: s
 export function lockRoom(code: string, actor: Actor, locked: boolean): Promise<AuctionRoom> {
   return be().command(code, { type: 'lockRoom', actor, locked });
 }
+
+export function makeHost(code: string, actor: Actor, teamId: TeamId): Promise<AuctionRoom> {
+  return be().command(code, { type: 'makeHost', actor, teamId });
+}
+
+/** Asks to take over from a silent host. Send it again once they have had time to answer. */
+export function claimHost(code: string, actor: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'claimHost', actor });
+}
+
+export function keepHost(code: string, actor: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'keepHost', actor });
+}

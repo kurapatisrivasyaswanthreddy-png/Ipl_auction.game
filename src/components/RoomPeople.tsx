@@ -1,9 +1,9 @@
-import { ChevronDown, Loader2, Lock, LockOpen, UserX } from 'lucide-react';
+import { ChevronDown, Crown, Loader2, Lock, LockOpen, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { getTeam } from '../data/teams';
 import type { RoomIdentity } from '../lib/identity';
 import { humanTeams } from '../server/owners';
-import { lockRoom, removePlayer } from '../services/auctionService';
+import { lockRoom, makeHost, removePlayer } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import { TeamLogo } from './TeamLogo';
 
@@ -70,9 +70,14 @@ export function RoomPeople({ room, me, onRoomChange }: RoomPeopleProps) {
                     </button>
                   </span>
                 ) : (
-                  <button type="button" className="btn-ghost text-red-300" aria-label={`Remove ${p.ownerName}`} disabled={busy !== null} onClick={() => setAsking(p.teamId)}>
-                    <UserX size={16} /> Remove
-                  </button>
+                  <span className="flex items-center">
+                    <button type="button" className="btn-ghost" aria-label={`Make ${p.ownerName} the host`} disabled={busy !== null} onClick={() => run(`host-${p.teamId}`, () => makeHost(room.code, me, p.teamId))}>
+                      {busy === `host-${p.teamId}` ? <Loader2 size={16} className="animate-spin" /> : <Crown size={16} />} Make host
+                    </button>
+                    <button type="button" className="btn-ghost text-red-300" aria-label={`Remove ${p.ownerName}`} disabled={busy !== null} onClick={() => setAsking(p.teamId)}>
+                      <UserX size={16} /> Remove
+                    </button>
+                  </span>
                 )}
               </li>
             );

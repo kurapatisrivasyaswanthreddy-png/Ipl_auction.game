@@ -90,6 +90,8 @@ export interface LiveAuction {
   queue: { playerId: string; set: string }[];
   current: LiveLot | null;
   lotCount: number;
+  /** Set once the unsold players have come back at a lower price. */
+  secondRound?: boolean;
   poolSize: number;
   startedAt: number;
   pausedAt?: number;
@@ -123,6 +125,8 @@ export interface AuctionRoom {
   lastMessageId?: number;
   /** Franchise of the player who created the room (runs the live auction). */
   hostTeamId?: TeamId;
+  /** A player asking to take over because the host has gone quiet. Anything the host does ends it. */
+  hostClaim?: { teamId: TeamId; at: number };
   /** No new players may join; anyone already in can still rejoin. */
   locked?: boolean;
   /** Names the host removed, in lower case: they can't join again. */

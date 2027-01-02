@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PLAYER_PHOTOS } from '../data/playerPhotos';
 import type { Player } from '../types/player';
 
@@ -58,21 +59,32 @@ interface Props {
  */
 export function PlayerPortrait({ player, size = 160, className = '', showCredit = false }: Props) {
   const photo = PLAYER_PHOTOS[player.id];
-  if (photo) {
-    return (
-      <figure className={`relative ${className}`} style={{ width: size }}>
-        <img src={photo.url} alt={player.name} width={size} height={size} loading="lazy" className="aspect-square w-full rounded-full object-cover object-top" />
-        {showCredit && (
-          <figcaption className="mt-1 truncate text-center text-[10px] text-muted">
-            <a href={photo.source} target="_blank" rel="noreferrer noopener" className="hover:text-white">
-              {photo.credit} · {photo.license}
-            </a>
-          </figcaption>
-        )}
-      </figure>
-    );
-  }
-  return <AbstractPortrait player={player} size={size} className={className} />;
+  // 0: thumbnail, 1: the original file (Commons makes no 330px thumbnail of a smaller file), 2: give up.
+  const [attempt, setAttempt] = useState(0);
+  if (!photo || attempt > 1) return <AbstractPortrait player={player} size={size} className={className} />;
+  return (
+    <figure className={`relative m-0 shrink-0 ${className}`} style={{ width: className.includes('w-full') ? undefined : size }}>
+      <img
+        src={attempt === 0 ? photo.url : photo.original}
+        alt={player.name}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setAttempt((a) => a + 1)}
+        className="aspect-square h-full w-full rounded-full bg-white/10 object-cover"
+        style={{ objectPosition: 'center 20%' }}
+      />
+      {showCredit && (
+        <figcaption className="absolute inset-x-0 -bottom-6 truncate text-center text-[10px] text-muted" title={`Photo: ${photo.credit}, ${photo.license}`}>
+          <a href={photo.source} target="_blank" rel="noreferrer noopener" className="hover:text-white">
+            Photo: {photo.credit} · {photo.license}
+          </a>
+        </figcaption>
+      )}
+    </figure>
+  );
 }
 
 export function AbstractPortrait({ player, size = 160, className = '' }: Omit<Props, 'showCredit'>) {

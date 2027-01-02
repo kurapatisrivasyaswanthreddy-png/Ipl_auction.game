@@ -6,6 +6,7 @@ import type { RoomIdentity } from '../lib/identity';
 import type { BidStatus } from '../server/liveAuction';
 import type { LiveLot } from '../types/auction';
 import type { Player } from '../types/player';
+import { PLAYER_PHOTOS } from '../data/playerPhotos';
 import { OverseasBadge } from './OverseasBadge';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
@@ -162,6 +163,15 @@ export function AuctionStage(p: StageProps) {
             <SkillBar label="BAT" value={player.batting} />
             <SkillBar label="BOWL" value={player.bowling} />
           </div>
+          {PLAYER_PHOTOS[player.id] && (
+            <p className="mt-2 truncate text-[10px] text-muted/80" title={`${PLAYER_PHOTOS[player.id].credit}, ${PLAYER_PHOTOS[player.id].license}`}>
+              Photo:{' '}
+              <a href={PLAYER_PHOTOS[player.id].source} target="_blank" rel="noreferrer noopener" className="underline-offset-2 hover:text-white hover:underline">
+                {PLAYER_PHOTOS[player.id].credit}
+              </a>{' '}
+              · {PLAYER_PHOTOS[player.id].license} · Wikimedia Commons
+            </p>
+          )}
         </div>
       </div>
 

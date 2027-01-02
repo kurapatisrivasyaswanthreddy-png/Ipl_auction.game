@@ -1,14 +1,22 @@
+import photos from './generated/player-photos.json';
+
 /**
- * Freely licensed player photos (Wikimedia Commons), by player id.
- * Each needs the credit and licence its page asks for; they show under the photo.
+ * Freely licensed player photos from Wikimedia Commons, by player id
+ * (339 of 809 players). Matched by ID, not by name: Cricsheet ID ->
+ * ESPNcricinfo ID -> Wikidata -> the Wikidata image. Only CC0, CC BY,
+ * CC BY-SA and public domain. Every photo shows its credit and licence with
+ * a link to its Commons page, and all of them are listed on /credits.
  * Players without one get an abstract portrait (components/PlayerPortrait.tsx).
  */
 export interface PlayerPhoto {
+  /** 330px Commons thumbnail (not square). */
   url: string;
+  /** The full file, for when Commons has no 330px thumbnail of a small file. */
+  original: string;
   credit: string;
   license: string;
-  /** The Commons file page, for the credit link. */
+  /** The Commons file page. */
   source: string;
 }
 
-export const PLAYER_PHOTOS: Record<string, PlayerPhoto> = {};
+export const PLAYER_PHOTOS: Record<string, PlayerPhoto> = photos;

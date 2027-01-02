@@ -1,0 +1,122 @@
+import { PLAYER_PHOTOS } from '../data/playerPhotos';
+import type { Player } from '../types/player';
+
+/** Two colours per country, for the abstract portraits. */
+const COUNTRY_COLORS: Record<string, [string, string]> = {
+  India: ['#1E5BD8', '#FF8A1F'],
+  Australia: ['#F5C518', '#0E7A43'],
+  England: ['#1D3C8F', '#E0323C'],
+  'South Africa': ['#0B7A4B', '#F4C430'],
+  'New Zealand': ['#111827', '#9CA3AF'],
+  'West Indies': ['#7A1631', '#F2B705'],
+  'Sri Lanka': ['#1A3A8F', '#F4B400'],
+  Afghanistan: ['#1F4FBF', '#D7263D'],
+  Pakistan: ['#0B6B3A', '#A7F3D0'],
+  Bangladesh: ['#0A6E4F', '#E63946'],
+};
+const FALLBACK: [string, string] = ['#6D28D9', '#22D3EE'];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Small deterministic random numbers, so each player always gets the same picture. */
+function rng(seed: number) {
+  let t = seed;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+interface Props {
+  player: Pick<Player, 'id' | 'name' | 'country' | 'role'>;
+  size?: number;
+  className?: string;
+  /** Show the photo credit under a real photo. */
+  showCredit?: boolean;
+}
+
+/**
+ * The player's face on the block: a freely licensed photo where we have one,
+ * otherwise an abstract portrait drawn from his name, country and role.
+ */
+export function PlayerPortrait({ player, size = 160, className = '', showCredit = false }: Props) {
+  const photo = PLAYER_PHOTOS[player.id];
+  if (photo) {
+    return (
+      <figure className={`relative ${className}`} style={{ width: size }}>
+        <img src={photo.url} alt={player.name} width={size} height={size} loading="lazy" className="aspect-square w-full rounded-full object-cover object-top" />
+        {showCredit && (
+          <figcaption className="mt-1 truncate text-center text-[10px] text-muted">
+            <a href={photo.source} target="_blank" rel="noreferrer noopener" className="hover:text-white">
+              {photo.credit} · {photo.license}
+            </a>
+          </figcaption>
+        )}
+      </figure>
+    );
+  }
+  return <AbstractPortrait player={player} size={size} className={className} />;
+}
+
+export function AbstractPortrait({ player, size = 160, className = '' }: Omit<Props, 'showCredit'>) {
+  const [a, b] = COUNTRY_COLORS[player.country] ?? FALLBACK;
+  const rand = rng(hash(player.id));
+  const id = `pp-${player.id}`;
+  const shapes = Array.from({ length: 5 }, (_, i) => {
+    const kind = Math.floor(rand() * 3);
+    const x = 10 + rand() * 80;
+    const y = 10 + rand() * 80;
+    const r = 14 + rand() * 30;
+    const rot = rand() * 360;
+    const fill = i % 2 ? a : b;
+    const opacity = 0.35 + rand() * 0.4;
+    if (kind === 0) return <circle key={i} cx={x} cy={y} r={r} fill={fill} opacity={opacity} />;
+    if (kind === 1)
+      return <rect key={i} x={x - r / 2} y={y - r / 2} width={r} height={r} rx={r * 0.18} fill={fill} opacity={opacity} transform={`rotate(${rot} ${x} ${y})`} />;
+    return <path key={i} d={`M ${x} ${y - r / 1.4} L ${x + r / 1.4} ${y + r / 2} L ${x - r / 1.4} ${y + r / 2} Z`} fill={fill} opacity={opacity} transform={`rotate(${rot} ${x} ${y})`} />;
+  });
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 ${className}`} role="img" aria-label={player.name}>
+      <defs>
+        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={a} />
+          <stop offset="1" stopColor={b} />
+        </linearGradient>
+        <clipPath id={`${id}-clip`}>
+          <circle cx="50" cy="50" r="50" />
+        </clipPath>
+        <filter id={`${id}-blur`}>
+          <feGaussianBlur stdDeviation="3" />
+        </filter>
+      </defs>
+      <g clipPath={`url(#${id}-clip)`}>
+        <rect width="100" height="100" fill={`url(#${id}-bg)`} />
+        <g filter={`url(#${id}-blur)`} style={{ mixBlendMode: 'screen' }}>
+          {shapes}
+        </g>
+        <rect width="100" height="100" fill="#0b0b14" opacity="0.28" />
+        <text x="50" y="57" textAnchor="middle" fontSize="30" fontWeight="900" fill="white" style={{ letterSpacing: '-1px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+          {initials(player.name)}
+        </text>
+        <text x="50" y="76" textAnchor="middle" fontSize="8" fontWeight="800" fill="white" opacity="0.8" style={{ letterSpacing: '2px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+          {player.role}
+        </text>
+      </g>
+    </svg>
+  );
+}

@@ -103,7 +103,7 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 h-0" aria-hidden>
+      <div className="reaction-floats pointer-events-none fixed inset-x-0 bottom-24 z-30 h-0" aria-hidden>
         {floats.map((m) => (
           <span key={m.id} className="float-up absolute bottom-0 flex flex-col items-center" style={{ left: `${12 + ((m.id * 37) % 72)}%` }}>
             <span className="text-5xl">{m.text}</span>
@@ -122,7 +122,7 @@ export function RoomChat({ room, me, onRoomChange }: RoomChatProps) {
         </div>
       )}
 
-      <div className="fixed left-3 z-30 flex flex-col items-start gap-2 sm:left-5" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+      <div className="chat-dock fixed left-3 z-30 flex flex-col items-start gap-2 sm:left-5" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
         {open ? (
           <ChatPanel room={room} me={me} onRoomChange={onRoomChange} onClose={() => setOpen(false)} />
         ) : (

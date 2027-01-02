@@ -236,7 +236,7 @@ function RoomDashboard({ room, onRoomChange, onRefresh }: { room: AuctionRoom; o
 
         {SHARED_ROOMS && !seed && me && (
           <div className="mt-5">
-            <InviteCard code={room.code} roomName={room.name} finished={finished} />
+            <InviteCard code={room.code} roomName={room.name} finished={finished} compact={room.live?.state === 'running' || room.live?.state === 'paused'} />
           </div>
         )}
 

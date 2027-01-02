@@ -231,6 +231,8 @@ export interface StartOptions {
   players: PlayerPool;
   /** How many teams without an owner the computer runs. */
   aiTeams: number;
+  /** Bring unsold players back once at half price. */
+  secondRound: boolean;
 }
 
 export function startAuction(code: string, actor: Actor, options: StartOptions): Promise<AuctionRoom> {
@@ -270,4 +272,26 @@ export function removePlayer(code: string, actor: Actor, teamId: TeamId, name: s
 /** Host only: a locked room lets nobody new in. */
 export function lockRoom(code: string, actor: Actor, locked: boolean): Promise<AuctionRoom> {
   return be().command(code, { type: 'lockRoom', actor, locked });
+}
+
+/** Host only: hands the host controls to another player. */
+export function makeHost(code: string, actor: Actor, teamId: TeamId): Promise<AuctionRoom> {
+  return be().command(code, { type: 'makeHost', actor, teamId });
+}
+
+/** Host only: chat and reactions for the other players. */
+export function setChat(code: string, actor: Actor, on: boolean): Promise<AuctionRoom> {
+  return be().command(code, { type: 'setChat', actor, on });
+}
+
+/** Host only: tools for the player on the block, or for the last result. */
+export type LotTool = 'closeLot' | 'addTime' | 'undoLast';
+
+export function runLotTool(code: string, actor: Actor, tool: LotTool, playerId: string): Promise<AuctionRoom> {
+  return be().command(code, { type: tool, actor, playerId });
+}
+
+/** Host only: back to the lobby with the same people. Clears the finished auction. */
+export function playAgain(code: string, actor: Actor): Promise<AuctionRoom> {
+  return be().command(code, { type: 'playAgain', actor });
 }

@@ -1,9 +1,9 @@
-import { ChevronDown, Loader2, Lock, LockOpen, UserX } from 'lucide-react';
+import { ChevronDown, Crown, Loader2, Lock, LockOpen, MessageCircle, MessageCircleOff, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { getTeam } from '../data/teams';
 import type { RoomIdentity } from '../lib/identity';
 import { humanTeams } from '../server/owners';
-import { lockRoom, removePlayer } from '../services/auctionService';
+import { lockRoom, makeHost, removePlayer, setChat } from '../services/auctionService';
 import type { AuctionRoom } from '../types/auction';
 import { TeamLogo } from './TeamLogo';
 
@@ -69,10 +69,25 @@ export function RoomPeople({ room, me, onRoomChange }: RoomPeopleProps) {
                       Cancel
                     </button>
                   </span>
+                ) : asking === `host-${p.teamId}` ? (
+                  <span className="flex flex-wrap items-center gap-1 text-sm">
+                    <span className="text-muted">You will lose the host controls.</span>
+                    <button type="button" className="btn-primary px-3" disabled={busy !== null} onClick={() => run(`host-${p.teamId}`, () => makeHost(room.code, me, p.teamId))}>
+                      {busy === `host-${p.teamId}` && <Loader2 size={14} className="animate-spin" />} Yes, hand over
+                    </button>
+                    <button type="button" className="btn-ghost" onClick={() => setAsking(null)}>
+                      Cancel
+                    </button>
+                  </span>
                 ) : (
-                  <button type="button" className="btn-ghost text-red-300" aria-label={`Remove ${p.ownerName}`} disabled={busy !== null} onClick={() => setAsking(p.teamId)}>
-                    <UserX size={16} /> Remove
-                  </button>
+                  <span className="flex items-center">
+                    <button type="button" className="btn-ghost" aria-label={`Make ${p.ownerName} the host`} disabled={busy !== null} onClick={() => setAsking(`host-${p.teamId}`)}>
+                      <Crown size={16} /> Make host
+                    </button>
+                    <button type="button" className="btn-ghost text-red-300" aria-label={`Remove ${p.ownerName}`} disabled={busy !== null} onClick={() => setAsking(p.teamId)}>
+                      <UserX size={16} /> Remove
+                    </button>
+                  </span>
                 )}
               </li>
             );
@@ -86,6 +101,13 @@ export function RoomPeople({ room, me, onRoomChange }: RoomPeopleProps) {
           <p className="text-xs text-muted">
             {room.locked ? 'Locked: nobody new can join. Players already in can still come back.' : 'Lock the room when all your friends are in, so strangers can\'t join.'}
           </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button type="button" className="btn-secondary" aria-pressed={!!room.chatOff} disabled={busy !== null} onClick={() => run('chat', () => setChat(room.code, me, !!room.chatOff))}>
+            {busy === 'chat' ? <Loader2 size={16} className="animate-spin" /> : room.chatOff ? <MessageCircle size={16} /> : <MessageCircleOff size={16} />}
+            {room.chatOff ? 'Turn chat on' : 'Turn chat off'}
+          </button>
+          <p className="text-xs text-muted">{room.chatOff ? 'Only you can send messages and emojis.' : 'Turn chat off if it gets too noisy. You can still write.'}</p>
         </div>
         {room.status === 'live' && <p className="text-xs text-muted">If you remove a player now, an AI owner takes over their team.</p>}
         {error && <p className="text-sm text-red-400">{error}</p>}

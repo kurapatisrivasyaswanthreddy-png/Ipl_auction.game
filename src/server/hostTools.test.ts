@@ -59,3 +59,92 @@ describe('locking the room', () => {
     expect(() => lock(withStranger(), true, stranger)).toThrow(/Only the host/);
   });
 });
+
+describe('handing over', () => {
+  it('goes to a real player, by the host only', () => {
+    const room = act(withStranger(), { type: 'makeHost', actor: host, teamId: 'csk' });
+    expect(room.hostTeamId).toBe('csk');
+    expect(() => act(room, { type: 'lockRoom', actor: host, locked: true })).toThrow(/Only the host/);
+    expect(() => act(withStranger(), { type: 'makeHost', actor: host, teamId: 'mi' })).toThrow(/Pick a player/);
+    expect(() => act(withStranger(), { type: 'makeHost', actor: stranger, teamId: 'csk' })).toThrow(/Only the host/);
+  });
+});
+
+describe('chat switch', () => {
+  it('silences everyone but the host', () => {
+    const room = act(withStranger(), { type: 'setChat', actor: host, on: false });
+    expect(() => act(room, { type: 'say', actor: stranger, text: 'hi' })).toThrow(/turned chat off/);
+    expect(act(room, { type: 'say', actor: host, text: 'hi' }).messages).toHaveLength(1);
+    expect(act(act(room, { type: 'setChat', actor: host, on: true }), { type: 'say', actor: stranger, text: 'hi' }).messages).toHaveLength(1);
+  });
+});
+
+describe('host tools during the auction', () => {
+  const begin = () => act(withStranger(), { type: 'startAuction', actor: host, timerSec: 10, poolSize: 20, aiTeams: 0 });
+  const bid = (room: AuctionRoom, who: typeof host | typeof stranger, ms: number) => act(room, { type: 'bid', actor: who, playerId: room.live!.current!.playerId }, ms);
+  const tool = (room: AuctionRoom, type: 'closeLot' | 'addTime' | 'undoLast', playerId: string, ms: number, actor: typeof host | typeof stranger = host) => act(room, { type, actor, playerId }, ms);
+  const squad = (room: AuctionRoom, id: string) => room.participants.find((p) => p.teamId === id)!.purchases.map((x) => x.playerId);
+
+  it('all refuse other players', () => {
+    const room = begin();
+    const c = room.live!.current!;
+    for (const type of ['closeLot', 'addTime', 'undoLast'] as const) expect(() => tool(room, type, c.playerId, c.startsAt + 100, stranger)).toThrow(/Only the host/);
+    expect(() => act(room, { type: 'setChat', actor: stranger, on: false })).toThrow(/Only the host/);
+    expect(() => act(room, { type: 'playAgain', actor: stranger })).toThrow(/Only the host/);
+  });
+
+  it('sells to the highest bidder at once, or skips a player nobody wants', () => {
+    let room = begin();
+    const first = room.live!.current!;
+    room = tool(bid(room, stranger, first.startsAt + 100), 'closeLot', first.playerId, first.startsAt + 200);
+    expect(squad(room, 'csk')).toEqual([first.playerId]);
+    const second = room.live!.current!;
+    expect(() => tool(room, 'closeLot', second.playerId, second.startsAt - 1)).toThrow(/not opened/);
+    room = tool(room, 'closeLot', second.playerId, second.startsAt + 100);
+    expect(room.auctionLog![1].soldTo).toBeUndefined();
+    // A late tap must not hit the next player.
+    expect(() => tool(room, 'closeLot', second.playerId, room.live!.current!.startsAt + 100)).toThrow(/no longer/);
+  });
+
+  it("never sells to the host's own team early", () => {
+    const room = begin();
+    const c = room.live!.current!;
+    expect(() => tool(bid(room, host, c.startsAt + 100), 'closeLot', c.playerId, c.startsAt + 200)).toThrow(/own team/);
+  });
+
+  it('adds time, up to a minute', () => {
+    let room = begin();
+    const c = room.live!.current!;
+    room = tool(room, 'addTime', c.playerId, c.startsAt);
+    expect(room.live!.current!.endsAt).toBe(c.endsAt + 15_000);
+    for (let i = 0; i < 3; i++) room = tool(room, 'addTime', c.playerId, c.startsAt);
+    expect(room.live!.current!.endsAt).toBe(c.startsAt + 60_000);
+    expect(() => tool(room, 'addTime', c.playerId, c.startsAt)).toThrow(/plenty/);
+  });
+
+  it('undoes a sale: player, money and all, and tells the room', () => {
+    let room = begin();
+    const c = room.live!.current!;
+    room = tool(bid(room, stranger, c.startsAt + 100), 'closeLot', c.playerId, c.startsAt + 200);
+    const onBlock = room.live!.current!.playerId;
+    room = tool(room, 'undoLast', c.playerId, c.startsAt + 300);
+    expect(squad(room, 'csk')).toEqual([]);
+    expect(room.auctionLog).toEqual([]);
+    expect(room.live!.current!.playerId).toBe(onBlock);
+    expect(room.live!.queue[0].playerId).toBe(c.playerId);
+    expect(room.messages![room.messages!.length - 1].text).toMatch(/undone/);
+    expect(() => tool(room, 'undoLast', c.playerId, c.startsAt + 400)).toThrow(/no longer the last/);
+  });
+
+  it('plays again with the same people', () => {
+    let room = begin();
+    expect(() => act(room, { type: 'playAgain', actor: host })).toThrow(/Finish/);
+    const c = room.live!.current!;
+    room = act(bid(room, stranger, c.startsAt + 100), { type: 'stopAuction', actor: host }, c.startsAt + 200);
+    room = act(room, { type: 'playAgain', actor: host }, c.startsAt + 300);
+    expect(room.status).toBe('lobby');
+    expect([owner(room, 'rr'), owner(room, 'csk'), owner(room, 'mi')]).toEqual(['Srivas', 'Stranger', '']);
+    expect(squad(room, 'csk')).toEqual([]);
+    expect(act(room, { type: 'startAuction', actor: host, timerSec: 10, poolSize: 20, aiTeams: 2 }, c.startsAt + 400).live!.state).toBe('running');
+  });
+});

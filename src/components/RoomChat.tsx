@@ -33,6 +33,7 @@ export function ReactionBar({ room, me, onRoomChange }: RoomChatProps & { me: Ro
     }
   }
 
+  if (room.chatOff && me.teamId !== room.hostTeamId) return null;
   return (
     <div>
       <div className="flex justify-between gap-1 sm:justify-start sm:gap-2" role="group" aria-label="Send a reaction">
@@ -191,7 +192,9 @@ function ChatPanel({ room, me, onRoomChange, onClose }: RoomChatProps & { onClos
           <li className="m-auto text-center text-muted">No messages yet. Say hello!</li>
         )}
       </ol>
-      {me ? (
+      {me && room.chatOff && me.teamId !== room.hostTeamId ? (
+        <p className="border-t border-line p-4 text-sm text-muted">The host turned chat off.</p>
+      ) : me ? (
         <div className="flex flex-col gap-2 border-t border-line p-3">
           <ReactionBar room={room} me={me} onRoomChange={onRoomChange} />
           <form onSubmit={send} className="flex gap-2">

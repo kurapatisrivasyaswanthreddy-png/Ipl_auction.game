@@ -196,7 +196,7 @@ describe('pause, timer and stop', () => {
   });
 
   it('ends by itself when the pool runs out', () => {
-    let room = started(5, 20);
+    let room = cmd(roomWithTwoPlayers(), { type: 'startAuction', actor: host, timerSec: 5, poolSize: 20, secondRound: false }, 0);
     for (let i = 0; i < 20; i++) room = settleRoom(room, new Date(room.live!.current!.endsAt))!;
     expect(room.live!.state).toBe('ended');
     expect(room.status).toBe('completed');

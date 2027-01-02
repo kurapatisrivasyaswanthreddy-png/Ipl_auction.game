@@ -11,7 +11,7 @@ import { addMessage, cleanMessage, MAX_MESSAGE_LENGTH, sendingTooFast } from '..
 import { buildSquad } from '../lib/squad';
 import { applyTrade, validateTrade, type TradeDraft } from '../lib/trade';
 import { validateXI } from '../lib/xi';
-import { LiveRuleError, passLot, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive } from './liveAuction';
+import { addTime, closeNow, LiveRuleError, passLot, pauseLive, placeBid, resumeLive, setTimer, settleLive, startLive, stopLive, undoLast } from './liveAuction';
 import { AI_SUFFIX, aiOwnerName, isClaimable, isJoinable, wasRemoved } from './owners';
 import type { AuctionMode, AuctionRoom, PlayerPool, Trade } from '../types/auction';
 import type { TeamId } from '../types/team';
@@ -39,7 +39,7 @@ export interface Actor {
 
 export type RoomCommand =
   | { type: 'join'; teamId: TeamId; name: string }
-  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; players?: PlayerPool; aiTeams?: number }
+  | { type: 'startAuction'; actor: Actor; timerSec: number; poolSize: number; mode?: AuctionMode; players?: PlayerPool; aiTeams?: number; secondRound?: boolean }
   | { type: 'pauseAuction'; actor: Actor }
   | { type: 'resumeAuction'; actor: Actor }
   | { type: 'stopAuction'; actor: Actor }
@@ -54,6 +54,17 @@ export type RoomCommand =
   /** `name`: who the host saw in that team, in case someone else has it by now. */
   | { type: 'removePlayer'; actor: Actor; teamId: TeamId; name: string }
   | { type: 'lockRoom'; actor: Actor; locked: boolean }
+  /** The host hands over to another player. */
+  | { type: 'makeHost'; actor: Actor; teamId: TeamId }
+  /** Chat and reactions for everyone but the host. */
+  | { type: 'setChat'; actor: Actor; on: boolean }
+  /** Ends bidding on this player now: sold to the highest bidder, or unsold. */
+  | { type: 'closeLot'; actor: Actor; playerId: string }
+  | { type: 'addTime'; actor: Actor; playerId: string }
+  /** Takes back the last result; that player comes up again next. `playerId`: who the host saw. */
+  | { type: 'undoLast'; actor: Actor; playerId: string }
+  /** Back to the lobby with the same people, for another auction. */
+  | { type: 'playAgain'; actor: Actor }
   | { type: 'reset' };
 
 export interface CreateRoomInput {
@@ -171,6 +182,21 @@ function requireHost(room: AuctionRoom, actor: Actor | undefined): void {
   }
 }
 
+/** Clears the finished auction. People, host, lock and chat stay; AI teams leave until the next start. */
+function playAgain(room: AuctionRoom): void {
+  if (room.live?.state !== 'ended') throw new RoomError('Finish this auction first', 409);
+  delete room.live;
+  delete room.auctionLog;
+  room.trades = [];
+  room.status = 'lobby';
+  for (const p of room.participants) {
+    if (isClaimable(p.ownerName)) p.ownerName = '';
+    p.purchases = [];
+    delete p.playingXI;
+    delete p.purseAdjustmentCr;
+  }
+}
+
 /**
  * Takes a player out of the room. Before the auction their team opens up again;
  * afterwards an AI owner runs it, so its players and any leading bid still count.
@@ -253,7 +279,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
   switch (cmd.type) {
     case 'startAuction':
       requireHost(next, cmd.actor);
-      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize, mode: cmd.mode, players: cmd.players, aiTeams: cmd.aiTeams }, t));
+      live(() => startLive(next, { timerSec: cmd.timerSec, poolSize: cmd.poolSize, mode: cmd.mode, players: cmd.players, aiTeams: cmd.aiTeams, secondRound: cmd.secondRound }, t));
       break;
     case 'pauseAuction':
       requireHost(next, cmd.actor);
@@ -286,12 +312,45 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
       if (cmd.locked === true) next.locked = true;
       else delete next.locked;
       break;
+    case 'makeHost': {
+      requireHost(next, cmd.actor);
+      const p = next.participants.find((x) => x.teamId === cmd.teamId);
+      if (!p || isClaimable(p.ownerName)) throw new RoomError('Pick a player in this room');
+      next.hostTeamId = p.teamId;
+      break;
+    }
+    case 'setChat':
+      requireHost(next, cmd.actor);
+      if (cmd.on === false) next.chatOff = true;
+      else delete next.chatOff;
+      break;
+    case 'closeLot': {
+      requireHost(next, cmd.actor);
+      live(() => closeNow(next, cmd.actor.teamId, String(cmd.playerId), t));
+      break;
+    }
+    case 'addTime':
+      requireHost(next, cmd.actor);
+      live(() => addTime(next, String(cmd.playerId), t));
+      break;
+    case 'undoLast': {
+      requireHost(next, cmd.actor);
+      const what = live(() => undoLast(next, String(cmd.playerId)));
+      // Everyone should know why a player left their squad.
+      addMessage(next, cmd.actor.teamId, next.participants.find((p) => p.teamId === cmd.actor.teamId)!.ownerName, `↩️ ${what}`, t);
+      break;
+    }
+    case 'playAgain':
+      requireHost(next, cmd.actor);
+      playAgain(next);
+      break;
     case 'removePlayer':
       requireHost(next, cmd.actor);
       removePlayer(next, cmd.teamId, String(cmd.name ?? ''), iso);
       break;
     case 'say': {
       const actor = requireMember(next, cmd.actor);
+      if (next.chatOff && actor.teamId !== next.hostTeamId) throw new RoomError('The host turned chat off', 403);
       const text = cleanMessage(cmd.text);
       if (!text) throw new RoomError('Type a message first');
       if (text.length > MAX_MESSAGE_LENGTH) throw new RoomError(`Keep messages to ${MAX_MESSAGE_LENGTH} characters`);
@@ -387,6 +446,7 @@ export function applyCommand(room: AuctionRoom, cmd: RoomCommand, now = new Date
     default:
       throw new RoomError('Unknown command');
   }
+  // Whatever the host just did shows they are still here.
 
   next.version = (room.version ?? 0) + 1;
   return next;

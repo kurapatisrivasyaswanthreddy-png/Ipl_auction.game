@@ -56,6 +56,11 @@ export function impact(p: Player): number {
   return p.role === 'AR' ? top + 0.15 * Math.min(p.batting, p.bowling) : top;
 }
 
+/** Opening price in a live auction. Players who went unsold come back at half price. */
+export function openingPrice(p: Player, secondRound = false): number {
+  return secondRound ? Math.max(MIN_PRICE, Math.round(basePrice(p) * 50) / 100) : basePrice(p);
+}
+
 export function basePrice(p: Player): number {
   const i = impact(p);
   if (i >= 88) return 2;

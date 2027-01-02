@@ -1,4 +1,4 @@
-import { Bot, Gavel, Loader2, Pause, Play, SkipForward, Square, Timer, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Gavel, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Trophy, Undo2, Users, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVE_PLAYERS, getPlayer, PLAYERS } from '../data/players';
 import { getTeam } from '../data/teams';
@@ -9,11 +9,11 @@ import { rankByModel } from '../lib/mlRanking';
 import { serverNow } from '../lib/serverClock';
 import { audioReady, countdownBeep, setSoundEnabled, soldChime, soundEnabled, unlockAudio, unsoldTone } from '../lib/sound';
 import { buildSquad, getTeamStats } from '../lib/squad';
-import { bidStatus, DEFAULT_TIMER_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
+import { bidStatus, DEFAULT_TIMER_SEC, EXTRA_TIME_SEC, lastResultText, POOL_OPTIONS, TIMER_OPTIONS } from '../server/liveAuction';
 import { withAiBids } from '../server/aiBidder';
 import { humanTeams, isAiOwner, isClaimable } from '../server/owners';
 import { CURRENT_PLAYERS, RETAINED_COUNT, RETAINED_COST_CR, RETAINED_SEASON } from '../server/retained';
-import { controlAuction, passPlayer, placeBid, setBidTimer, startAuction, type AuctionControl } from '../services/auctionService';
+import { controlAuction, passPlayer, placeBid, playAgain, runLotTool, setBidTimer, startAuction, type AuctionControl, type LotTool } from '../services/auctionService';
 import type { AuctionMode, AuctionRoom, PlayerPool } from '../types/auction';
 import { LivePlayersList } from './LivePlayersList';
 import { LiveStandings } from './LiveStandings';
@@ -167,7 +167,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
   }
 
   if (!live) return <Lobby room={room} me={me} isHost={isHost} busy={busy} error={error} run={run} />;
-  if (live.state === 'ended') return <Results room={room} me={me} onOpenTab={onOpenTab} onViewTeam={onViewTeam} />;
+  if (live.state === 'ended') return <Results room={room} me={me} isHost={isHost} busy={busy} error={error} run={run} onOpenTab={onOpenTab} onViewTeam={onViewTeam} />;
 
   const now = serverNow();
   const cur = view.live!.current;
@@ -204,6 +204,12 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
           </span>
           <SoundToggle />
         </div>
+
+        {live.secondRound && (
+          <p className="rounded-xl border border-accent-yellow/40 bg-accent-yellow/10 px-4 py-2.5 text-sm font-semibold text-accent-yellow">
+            Second round: the best unsold players are back at half price.
+          </p>
+        )}
 
         {/* On the block */}
         {cur && player && (
@@ -308,7 +314,7 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
 
         {/* Host controls */}
         {isHost && (
-          <HostControls room={room} paused={paused} busy={busy} run={run} me={me!} />
+          <HostControls room={room} view={view} paused={paused} open={!paused && opensIn === 0 && leftMs > 0} busy={busy} run={run} me={me!} />
         )}
 
         <LivePlayersList room={room} />
@@ -333,19 +339,32 @@ export function LiveAuctionPanel({ room, me, onRoomChange, onRefresh, onOpenTab,
 
 function HostControls({
   room,
+  view,
   me,
   paused,
+  open,
   busy,
   run,
 }: {
   room: AuctionRoom;
+  /** The room with the AI bids this screen already shows. */
+  view: AuctionRoom;
   me: RoomIdentity;
   paused: boolean;
+  /** Bidding is open on a player right now. */
+  open: boolean;
   busy: string | null;
   run: (key: string, fn: () => Promise<AuctionRoom>) => void;
 }) {
   const [confirmStop, setConfirmStop] = useState(false);
+  const [confirmUndo, setConfirmUndo] = useState<string | null>(null);
   const act = (a: AuctionControl) => run(a, () => controlAuction(room.code, me, a));
+  const tool = (t: LotTool, playerId: string) => run(t, () => runLotTool(room.code, me, t, playerId));
+  const cur = view.live?.current;
+  const leader = cur?.bids[cur.bids.length - 1];
+  const last = room.auctionLog?.[room.auctionLog.length - 1];
+  const comingBack = !!last && (room.live?.current?.playerId === last.playerId || !!room.live?.queue.some((q) => q.playerId === last.playerId));
+  const lastName = last ? getPlayer(last.playerId)?.name : '';
   return (
     <section className="panel flex flex-col gap-3 p-4" aria-label="Host controls">
       <p className="label-caps">Host controls</p>
@@ -375,6 +394,46 @@ function HostControls({
           </button>
         )}
       </div>
+      {cur && (
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <button type="button" className="btn-secondary px-3" disabled={!open || busy !== null || leader?.teamId === me.teamId} onClick={() => tool('closeLot', cur.playerId)}>
+            {leader ? <Gavel size={16} /> : <SkipForward size={16} />}
+            {leader ? (leader.teamId === me.teamId ? 'Sell now' : `Sell to ${getTeam(leader.teamId).shortName} now`) : 'Skip player'}
+          </button>
+          <button type="button" className="btn-secondary px-3" disabled={!open || busy !== null} onClick={() => tool('addTime', cur.playerId)}>
+            <Plus size={16} /> {EXTRA_TIME_SEC} seconds
+          </button>
+        </div>
+      )}
+      {last && !comingBack && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {confirmUndo === last.playerId ? (
+            <>
+              <span className="text-muted">
+                {last.soldTo ? `Take ${lastName} back from ${getTeam(last.soldTo).shortName} and sell him again?` : `Bring ${lastName} back now?`}
+              </span>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={busy !== null}
+                onClick={() => {
+                  setConfirmUndo(null);
+                  tool('undoLast', last.playerId);
+                }}
+              >
+                Yes, undo
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => setConfirmUndo(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-secondary max-w-full px-3" disabled={busy !== null} onClick={() => setConfirmUndo(last.playerId)}>
+              <Undo2 size={16} className="shrink-0" /> <span className="truncate">{last.soldTo ? `Undo sale: ${lastName}` : `Bring back: ${lastName}`}</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1 text-xs text-muted">
           <Timer size={14} /> Bid timer
@@ -447,6 +506,7 @@ function Lobby({
   const [poolSize, setPoolSize] = useState<number>(POOL_OPTIONS[0].size);
   const [mode, setMode] = useState<AuctionMode>('mega');
   const [players, setPlayers] = useState<PlayerPool>('all');
+  const [secondRound, setSecondRound] = useState(true);
   const [aiChoice, setAiChoice] = useState<number | null>(null);
   const joined = room.participants.filter((p) => !isClaimable(p.ownerName));
   const host = room.participants.find((p) => p.teamId === room.hostTeamId);
@@ -571,12 +631,19 @@ function Lobby({
                 </p>
               )}
             </fieldset>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFBF24]" checked={secondRound} onChange={(e) => setSecondRound(e.target.checked)} />
+              <span>
+                <span className="block text-sm font-bold">Second round for unsold players</span>
+                <span className="block text-xs text-muted">The best unsold players come back once at the end, at half price.</span>
+              </span>
+            </label>
             {error && <p className="text-sm text-red-400">{error}</p>}
             <button
               type="button"
               className="btn-primary h-14 text-lg"
               disabled={busy !== null}
-              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, players, aiTeams }))}
+              onClick={() => run('start', () => startAuction(room.code, me!, { timerSec, poolSize: poolPicked.size, mode, players, aiTeams, secondRound }))}
             >
               {busy === 'start' ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />} Start auction
             </button>
@@ -616,7 +683,26 @@ function Lobby({
   );
 }
 
-function Results({ room, me, onOpenTab, onViewTeam }: { room: AuctionRoom; me: RoomIdentity | null; onOpenTab: LiveAuctionPanelProps['onOpenTab']; onViewTeam: (id: string) => void }) {
+function Results({
+  room,
+  me,
+  isHost,
+  busy,
+  error,
+  run,
+  onOpenTab,
+  onViewTeam,
+}: {
+  room: AuctionRoom;
+  me: RoomIdentity | null;
+  isHost: boolean;
+  busy: string | null;
+  error: string | null;
+  run: (key: string, fn: () => Promise<AuctionRoom>) => void;
+  onOpenTab: LiveAuctionPanelProps['onOpenTab'];
+  onViewTeam: (id: string) => void;
+}) {
+  const [confirmAgain, setConfirmAgain] = useState(false);
   const ranked = useMemo(() => rankByModel(room).filter((r) => r.rank !== null), [room]);
   const log = room.auctionLog ?? [];
   const sold = log.filter((l) => l.soldTo);
@@ -632,7 +718,7 @@ function Results({ room, me, onOpenTab, onViewTeam }: { room: AuctionRoom; me: R
           <h2 className="text-2xl font-extrabold tracking-tight">Auction complete</h2>
         </div>
         <p className="mt-1 text-sm text-muted">
-          {sold.length} players sold for {formatCr(spend)}
+          {sold.length} {sold.length === 1 ? "player" : "players"} sold for {formatCr(spend)}
           {top && (
             <>
               {' '}
@@ -670,6 +756,26 @@ function Results({ room, me, onOpenTab, onViewTeam }: { room: AuctionRoom; me: R
             Pick your XI
           </button>
         </div>
+        {isHost && me && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
+            {confirmAgain ? (
+              <>
+                <span className="text-muted">This deletes these teams and the ranking for everyone. Save the result picture first.</span>
+                <button type="button" className="btn-primary" disabled={busy !== null} onClick={() => run('again', () => playAgain(room.code, me))}>
+                  {busy === 'again' && <Loader2 size={16} className="animate-spin" />} Yes, play again
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setConfirmAgain(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn-secondary" onClick={() => setConfirmAgain(true)}>
+                <RotateCcw size={16} /> Play again with the same people
+              </button>
+            )}
+            {error && <p className="w-full text-red-400">{error}</p>}
+          </div>
+        )}
       </section>
 
       <div>

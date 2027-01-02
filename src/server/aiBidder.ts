@@ -7,7 +7,7 @@
  * bid themselves, so it shows at once without waiting for the network.
  */
 import { getPlayer } from '../data/players';
-import { basePrice, bidIncrement, createRng, fairValue, seedFromString } from '../lib/auctionSim';
+import { bidIncrement, createRng, fairValue, openingPrice, seedFromString } from '../lib/auctionSim';
 import { buildSquad, getTeamStats } from '../lib/squad';
 import { BOWLING_OPTION_MIN, XI_RULES } from '../lib/xi';
 import type { AuctionRoom, LiveLot, TeamParticipant } from '../types/auction';
@@ -37,7 +37,9 @@ function squadTarget(room: AuctionRoom): number {
   const live = room.live!;
   const teams = room.participants.filter((p) => p.ownerName).length || 1;
   const kept = live.retainedCount ?? 0;
-  return Math.min(18, room.maxSquadSize, Math.max(XI_RULES.size + 1, kept + Math.floor((live.poolSize / teams) * 0.9)));
+  const target = Math.max(XI_RULES.size + 1, kept + Math.floor((live.poolSize / teams) * 0.9));
+  // Unsold players come back cheap: room for a few more on the bench.
+  return Math.min(18, room.maxSquadSize, target + (live.secondRound ? 3 : 0));
 }
 
 /** What every AI team weighs up, worked out once per bid. */
@@ -77,7 +79,7 @@ function readMarket(room: AuctionRoom): Market {
   }
   const wanted = sumOf(left.map(fairValue).sort((a, b) => b - a).slice(0, places));
   return {
-    perPlace: queue.length ? sumOf(queue.map(basePrice)) / queue.length : MIN_PRICE,
+    perPlace: queue.length ? sumOf(queue.map((p) => openingPrice(p, live.secondRound))) / queue.length : MIN_PRICE,
     level: wanted > 0 ? money / wanted : 0,
     perPurse: money / Math.max(1, places),
     left: { all: left.length, home: left.filter((p) => !p.isOverseas).length, keepers: left.filter((p) => p.role === 'WK').length },

@@ -2,7 +2,7 @@ import { Search, X } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { getPlayer } from '../data/players';
 import { getTeam } from '../data/teams';
-import { basePrice } from '../lib/auctionSim';
+import { openingPrice } from '../lib/auctionSim';
 import { formatCr } from '../lib/format';
 import { matchesPlayerFilter, type RoleFilter } from '../lib/playerFilter';
 import type { AuctionRoom } from '../types/auction';
@@ -41,8 +41,12 @@ export const LivePlayersList = memo(function LivePlayersList({ room }: { room: A
 
   const log = room.auctionLog ?? [];
   const sold = useMemo(() => log.filter((l) => l.soldTo).reverse(), [log]);
-  const unsold = useMemo(() => log.filter((l) => !l.soldTo).reverse(), [log]);
   const upcoming = room.live?.queue ?? [];
+  // A player can come up twice: count only those not sold later or still to come back.
+  const unsold = useMemo(() => {
+    const seen = new Set([...log.filter((l) => l.soldTo), ...upcoming, ...(room.live?.current ? [room.live.current] : [])].map((l) => l.playerId));
+    return [...log].reverse().filter((l) => !seen.has(l.playerId) && !!seen.add(l.playerId));
+  }, [log, upcoming, room.live]);
 
   const hasFilter = query.trim().length > 0 || role !== 'ALL';
 
@@ -164,7 +168,7 @@ export const LivePlayersList = memo(function LivePlayersList({ room }: { room: A
                       row(
                         id,
                         <span className="text-right">
-                          <span className="block text-sm font-bold tabular-nums text-accent-green">{formatCr(basePrice(getPlayer(id)!))}</span>
+                          <span className="block text-sm font-bold tabular-nums text-accent-green">{formatCr(openingPrice(getPlayer(id)!, room.live?.secondRound))}</span>
                           <span className="block text-[10px] text-muted">Base</span>
                         </span>,
                         id,
